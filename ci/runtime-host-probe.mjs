@@ -41,15 +41,15 @@ if(mode==='cmake'){
     if(process.env.READER_RUNTIME_OBJDUMP){
       assert(path.isAbsolute(process.env.READER_RUNTIME_OBJDUMP));
       for(const file of readdirSync(path.join(work,'dist/bin')).filter(name=>/\.(dll|exe)$/i.test(name))){
-        const text=execFileSync(process.env.READER_RUNTIME_OBJDUMP,['-p',path.join(work,'dist/bin',file)],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+        const text=execFileSync(process.env.READER_RUNTIME_OBJDUMP,['-p',path.join(work,'dist/bin',file)],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15_000});
         console.log(JSON.stringify({file,imports:[...text.matchAll(/^\s*DLL Name:\s+([^\r\n]+)/gm)].map(match=>match[1].trim())}));
       }
     }
     const staged=path.join(owned,'tools');
-    execFileSync(process.execPath,['apps/hear/apps/desktop/scripts/stage-ffmpeg.mjs','--with-ffprobe','--output',staged],{stdio:'inherit'});
+    execFileSync(process.execPath,['apps/hear/apps/desktop/scripts/stage-ffmpeg.mjs','--with-ffprobe','--output',staged],{stdio:'inherit',timeout:120_000});
     // A compiler shell can accidentally satisfy missing DLLs through its PATH.
-    verifyReaderMediaTools(staged,(file,args)=>execFileSync(file,args,{
-      encoding:'utf8',stdio:['ignore','pipe','pipe'],env:{...process.env,PATH:'',Path:''},
+    verifyReaderMediaTools(staged,(file,args,options)=>execFileSync(file,args,{
+      ...options,encoding:'utf8',stdio:['ignore','pipe','pipe'],env:{...(options?.env??process.env),PATH:'',Path:''},
     }));
   }catch(error){
     for(const relative of ['configure.log','ffmpeg-7.1.5/ffbuild/config.log','lame-configure.log','lame-make.log']){
