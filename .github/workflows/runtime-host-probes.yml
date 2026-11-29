@@ -88,6 +88,7 @@ jobs:
         shell: msys2 {0}
         run: >-
           READER_RUNTIME_BUILD_SHELL="$(cygpath -w /usr/bin/bash)"
+          READER_RUNTIME_OBJDUMP="$(cygpath -w /ucrt64/bin/objdump)"
           node ci/private-step.mjs media-probe source node ../ci/runtime-host-probe.mjs media
       - name: Encrypt private diagnostics
         if: always()

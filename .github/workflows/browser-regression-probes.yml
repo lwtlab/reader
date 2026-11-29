@@ -60,6 +60,16 @@ jobs:
           toolchain: '1.100.0'
       - name: Verify diagnostic and encrypted transport contracts
         run: node --test ci/browser-regression-probe.test.mjs ci/log-crypto.test.mjs ci/private-step.test.mjs
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.0'
+          cache: false
+      - name: Install the fixed scanner required by original release contracts
+        run: |
+          go install -ldflags "-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1" github.com/zricethezav/gitleaks/v8@v8.30.1
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Verify scanner prerequisite before original tasks
+        run: test "$(gitleaks version)" = '8.30.1'
       - name: Prepare the same public system tools as full
         run: |
           sudo apt-get update -qq
@@ -90,6 +100,8 @@ jobs:
           node ci/private-step.mjs mobile-dependencies source npm --prefix apps/reader-mobile ci --include=dev --legacy-peer-deps
       - name: Install the same browser runtimes as full
         run: node ci/private-step.mjs browsers source pnpm --dir apps/reader exec playwright install --with-deps chromium firefox webkit chrome
+      - name: Prepare independent historical browser dependencies as in the pinned full executor
+        run: node ci/private-step.mjs compatibility-dependencies source node ../ci/prepare-reader-compatibility.mjs
       - name: Execute original failed task with full isolation and diagnostic prerequisites
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
