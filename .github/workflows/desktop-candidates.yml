@@ -255,7 +255,7 @@ jobs:
         if: inputs.include_runtime && runner.os == 'Windows'
         shell: msys2 {0}
         timeout-minutes: 25
-        run: node ci/private-step.mjs media-build source bash apps/hear/apps/desktop/scripts/build-ffmpeg-lgpl.sh --reader-media
+        run: node ci/private-step.mjs media-build source "$(cygpath -w /usr/bin/bash)" apps/hear/apps/desktop/scripts/build-ffmpeg-lgpl.sh --reader-media
 
       - name: Prepare complete locked core runtime
         if: inputs.include_runtime
