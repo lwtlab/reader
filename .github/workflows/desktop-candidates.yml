@@ -227,7 +227,7 @@ jobs:
 
       - name: Install Linux media build tools
         if: inputs.include_runtime && runner.os == 'Linux'
-        run: sudo apt-get install -y nasm pkg-config patchelf
+        run: sudo apt-get install -y nasm pkg-config patchelf zstd
 
       - name: Install macOS media build tools
         if: inputs.include_runtime && runner.os == 'macOS'
