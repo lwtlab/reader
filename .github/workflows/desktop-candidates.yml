@@ -252,6 +252,10 @@ jobs:
           node ci/private-step.mjs runtime-contracts source/apps/reader node --test
           scripts/desktop-python-decoder.test.mjs scripts/desktop-runtime-preparation.test.mjs
 
+      - name: Verify actual host notices decoder before native compilation
+        if: inputs.include_runtime
+        run: node ci/private-step.mjs notices-decoder source/apps/reader node scripts/desktop-python-decoder.mjs
+
       - name: Build Reader media tools on Unix
         if: inputs.include_runtime && runner.os != 'Windows'
         timeout-minutes: 25
