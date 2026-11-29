@@ -12,7 +12,7 @@ on:
         required: true
         default: all
         type: choice
-        options: [all, darwin-arm64, win32-x64]
+        options: [all, darwin-arm64, darwin-x64, win32-x64]
 permissions:
   contents: read
   actions: read
@@ -31,7 +31,7 @@ jobs:
           import assert from 'node:assert/strict';
           import {appendFileSync} from 'node:fs';
           assert.match(process.env.SOURCE_REF,/^[a-f0-9]{40}$/);
-          const targets=[{id:'darwin-arm64',os:'macos-15'},{id:'win32-x64',os:'windows-latest'}];
+          const targets=[{id:'darwin-arm64',os:'macos-15'},{id:'darwin-x64',os:'macos-15-intel'},{id:'win32-x64',os:'windows-latest'}];
           assert(['all',...targets.map(t=>t.id)].includes(process.env.PROBE_TARGET));
           const include=targets.filter(t=>process.env.PROBE_TARGET==='all'||process.env.PROBE_TARGET===t.id);
           appendFileSync(process.env.GITHUB_OUTPUT,`matrix=${JSON.stringify({include})}\n`);
@@ -66,7 +66,7 @@ jobs:
           persist-credentials: false
           submodules: false
       - name: Install fixed CMake on macOS
-        if: runner.os == 'macOS'
+        if: matrix.id == 'darwin-arm64'
         run: |
           python3 -m venv "$RUNNER_TEMP/reader-cmake"
           "$RUNNER_TEMP/reader-cmake/bin/python" -m pip install cmake==3.31.6 ninja==1.11.1.3
@@ -80,8 +80,23 @@ jobs:
             make nasm diffutils mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-zlib
+      - uses: pnpm/action-setup@v4
+        if: matrix.id == 'darwin-x64'
+        with:
+          version: 11.5.2
+          package_json_file: source/apps/reader/package.json
+      - name: Install locked dependencies for Intel volume diagnostics
+        if: matrix.id == 'darwin-x64'
+        env:
+          READER_INSTALL_NETWORK: direct
+        run: node ci/private-step.mjs dependencies source/apps/reader bash --noprofile --norc scripts/install.sh --frozen-lockfile
+      - name: Diagnose owned APFS capacity and exact detach outcomes without rebuilding
+        if: matrix.id == 'darwin-x64'
+        env:
+          READER_INSTALLER_TEST_DISPOSABLE: '1'
+        run: node ci/private-step.mjs volume-probe source node ../ci/runtime-volume-probe.mjs
       - name: Diagnose original CMake mapping with authored native bytes
-        if: runner.os == 'macOS'
+        if: matrix.id == 'darwin-arm64'
         run: node ci/private-step.mjs cmake-probe source node ../ci/runtime-host-probe.mjs cmake
       - name: Diagnose media prerequisites in the explicit MSYS2 shell
         if: runner.os == 'Windows'
