@@ -14,6 +14,14 @@ Published 0.26.0 installers keep updates disabled and require a manual installat
 
 Workflow names alone do not identify a build lane:
 
+New-source desktop candidates default to `include_runtime=true`: the core profile includes the
+locked ASR/TTS and media tools without embedding model weights. The producer builds the pinned
+native sources on each target, retains original notices, and stages a complete hashed inventory
+before packaging. Model downloads remain user initiated. `include_runtime=false` is available
+for older source baselines that predate this producer; it does not certify local speech/media
+capability. The update profile and all existing final-byte privacy/native acceptance gates remain
+`core` and unchanged. Native preparation has a separate bounded hour in the total job budget.
+
 Native candidates verify frozen source-input and original-notice bytes immediately after submodule
 checkout, before installing native tools or Reader dependencies; this early integrity check does not
 replace full dependency/notice coverage checks or make a redistribution decision.

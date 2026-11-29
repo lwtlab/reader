@@ -21,14 +21,14 @@ test('cold Intel preparation and build leave measured post-build gates plus head
   const observedPreparationSeconds = 26 * 60 + 11;
   const observedSuccessfulPostBuildSeconds = 14 * 60 + 16;
   const headroom = jobBudget('darwin-x64') * 60 - observedPreparationSeconds
-    - buildBudget('darwin-x64') * 60 - observedSuccessfulPostBuildSeconds;
+    - buildBudget('darwin-x64') * 60 - observedSuccessfulPostBuildSeconds - 60 * 60;
   assert.equal(headroom, 19 * 60 + 33,
     'Intel must retain room for all observed final gates after a full cold build');
 });
 
 for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64']) {
-  test(`${target}: only Intel receives the measured cold build and job allowance`, () => {
-    assert.equal(jobBudget(target), target === 'darwin-x64' ? 120 : 75);
+  test(`${target}: native runtime adds a bounded hour without reducing existing gates`, () => {
+    assert.equal(jobBudget(target), target === 'darwin-x64' ? 180 : 135);
     assert.equal(buildBudget(target), target === 'darwin-x64' ? 60 : 40);
   });
 }
