@@ -1,0 +1,107 @@
+name: Diagnostic browser regressions
+run-name: Browser diagnostic ${{ inputs.target }}
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Exact private source SHA; diagnostics only, no full qualification
+        required: true
+        type: string
+      target:
+        description: Original failed task and its diagnostic prerequisites
+        required: true
+        default: both
+        type: choice
+        options: [both, browser, spa]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  targets:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        env:
+          PROBE_TARGET: ${{ inputs.target }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {appendFileSync} from 'node:fs';
+          assert.match(process.env.SOURCE_REF,/^[a-f0-9]{40}$/);
+          assert(['both','browser','spa'].includes(process.env.PROBE_TARGET));
+          const lane=['browser','spa'].filter(v=>process.env.PROBE_TARGET==='both'||process.env.PROBE_TARGET===v);
+          appendFileSync(process.env.GITHUB_OUTPUT,`matrix=${JSON.stringify({lane})}\n`);
+          JS
+  diagnostic:
+    needs: targets
+    name: ${{ matrix.lane }} original-task diagnostic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.2
+          package_json_file: site/package.json
+          run_install: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.100.0'
+      - name: Verify diagnostic and encrypted transport contracts
+        run: node --test ci/browser-regression-probe.test.mjs ci/log-crypto.test.mjs ci/private-step.test.mjs
+      - name: Prepare the same public system tools as full
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg build-essential pkg-config libssl-dev
+          docker --host unix:///var/run/docker.sock pull postgres:17.7-bookworm
+      - name: Read exact private source without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          repository: lwtlab/lwt-core
+          ref: ${{ inputs.source_ref }}
+          path: source
+          fetch-depth: 0
+          ssh-key: ${{ secrets.PRIVATE_SOURCE_SSH_KEY }}
+          persist-credentials: false
+          submodules: false
+      - name: Initialize only the fixed public Rust inputs
+        run: >-
+          node ci/private-step.mjs submodules source git
+          -c submodule.aspeak.url=https://github.com/XUJiahua/aspeak.git
+          -c submodule.srtparse.url=https://github.com/XUJiahua/srtparse.git
+          submodule update --init -- aspeak srtparse
+      - name: Prepare frozen source dependencies and hooks
+        env:
+          READER_INSTALL_NETWORK: direct
+        run: |
+          node ci/private-step.mjs hooks source bash scripts/install-git-hooks.sh
+          node ci/private-step.mjs dependencies source bash apps/reader/scripts/install.sh --frozen-lockfile
+          node ci/private-step.mjs mobile-dependencies source npm --prefix apps/reader-mobile ci --include=dev --legacy-peer-deps
+      - name: Install the same browser runtimes as full
+        run: node ci/private-step.mjs browsers source pnpm --dir apps/reader exec playwright install --with-deps chromium firefox webkit chrome
+      - name: Execute original failed task with full isolation and diagnostic prerequisites
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: node ci/private-step.mjs browser-diagnostic source node ../ci/browser-regression-probe.mjs ${{ matrix.lane }}
+      - name: Encrypt diagnostic logs with the existing maintainer build key
+        if: always()
+        run: node ci/seal-log.mjs
+      - name: Retain encrypted diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-browser-${{ matrix.lane }}-encrypted-log
+          path: ${{ runner.temp }}/reader-private-build.log.enc.json
+          if-no-files-found: ignore
+          retention-days: 3

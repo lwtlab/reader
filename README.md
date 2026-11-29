@@ -129,3 +129,23 @@ Set `QA_SOURCE_SHA` to the reviewed private source commit first. Targets are `al
 `darwin-arm64` or `win32-x64`. A green probe is not a candidate, model-quality,
 installation, signing, update or release receipt. The existing candidate gates remain
 mandatory. Website deployment remains separately gated.
+
+### Failed browser tasks (diagnostic only)
+
+`browser-regression-probes.yml` runs the original `reader-browser-integration` or
+`web-spa` task and its fixed diagnostic build prerequisites on Ubuntu 24.04.
+The complete original dependency closure (including quick checks), commands, task
+environment, full preflight, isolated synthetic storage/Postgres and
+owned-process/container cleanup come from the exact private source's existing verifier.
+The independent lanes omit unrelated qualification tasks; they produce no full receipt,
+do not write commit statuses and cannot replace the mandatory 33-task run.
+
+```bash
+gh workflow run browser-regression-probes.yml --repo lwtlab/reader --ref main \
+  -f source_ref="$QA_SOURCE_SHA" -f target=both
+```
+
+Set `QA_SOURCE_SHA` to the reviewed private source commit. Targets are `both`,
+`browser` or `spa`. Detailed logs use the existing maintainer build-log public key
+and encrypted-only three-day artifacts; the full verifier's independent key is unchanged.
+No screenshots, libraries, source tree or diagnostic plaintext are attached.
