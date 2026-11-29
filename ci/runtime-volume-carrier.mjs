@@ -19,19 +19,24 @@ if(mode==='verify'){
   console.log('Verified historical signed carrier producer, native gates, digest and retention; diagnostic only');
 }else{
   assert.equal(process.platform,'darwin');assert.equal(process.arch,'x64');
+  assert.equal(process.env.GITHUB_ACTIONS,'true');assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
   const {verifiedInstallerArtifacts}=await import(pathToFileURL(path.resolve('apps/reader/scripts/desktop-installer-target.mjs')));
   const {verifyMacSignature}=await import(pathToFileURL(path.resolve('apps/reader/scripts/macos-signature.mjs')));
   const directory=path.resolve('../diagnostic-baseline'),index=verifiedInstallerArtifacts(directory,'darwin','x64');assert.equal(index.version,baseline.version);assert.equal(index.profile,'core');
   const signing=JSON.parse(readFileSync(path.join(directory,'desktop-macos-signing.json')));assert.equal(signing.binary.source_ref,baseline.source_ref);assert.equal(signing.version,baseline.version);
   const root=mkdtempSync(path.join(os.tmpdir(),'reader-historical-capacity-carrier-'));
+  let complete=false;
   try{
     execFileSync('/usr/bin/ditto',['-x','-k',path.join(directory,'Reader-0.26.1-mac-x64-core.zip'),root],{stdio:'inherit',timeout:120000});
     const app=path.join(root,'Reader.app');await verifyMacSignature(app);
     assert.equal(execFileSync('/usr/bin/lipo',['-archs',path.join(app,'Contents/MacOS/Reader')],{encoding:'utf8',timeout:10000}).trim(),'x86_64');
     for(let attempt=1;attempt<=3;attempt++){
       console.log(JSON.stringify({kind:'historical-capacity-diagnostic',attempt,applicationVersion:baseline.version,applicationSource:baseline.source_ref,qualification:false}));
-      execFileSync(process.execPath,[path.resolve('apps/reader/scripts/smoke-desktop-package.mjs'),path.join(app,'Contents/MacOS/Reader'),path.join(app,'Contents/Resources'),'--profile-storage-full'],{stdio:'inherit',timeout:240000});
+      // The fixed workflow's 35-minute hosted-job deadline bounds this diagnostic.
+      // Do not kill only the smoke PID ahead of its own process/volume finally.
+      execFileSync(process.execPath,[path.resolve('apps/reader/scripts/smoke-desktop-package.mjs'),path.join(app,'Contents/MacOS/Reader'),path.join(app,'Contents/Resources'),'--profile-storage-full'],{stdio:'inherit'});
     }
+    complete=true;
     console.log('PASS: three historical-carrier capacity workloads; diagnostic only, not 0.26.3 Intel qualification');
-  }finally{rmSync(root,{recursive:true,force:true});}
+  }finally{if(complete)rmSync(root,{recursive:true,force:true});else console.log('Diagnostic failed: retain the owned carrier workspace for hosted-runner teardown; no extra forced detach');}
 }
