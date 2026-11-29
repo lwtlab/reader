@@ -1,5 +1,6 @@
 import './release/public-dependency.test.mjs';
 import './release/asar.test.mjs';
+import './release/dmg-cleanup.test.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash, generateKeyPairSync } from 'node:crypto';

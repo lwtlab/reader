@@ -149,3 +149,19 @@ Set `QA_SOURCE_SHA` to the reviewed private source commit. Targets are `both`,
 `browser` or `spa`. Detailed logs use the existing maintainer build-log public key
 and encrypted-only three-day artifacts; the full verifier's independent key is unchanged.
 No screenshots, libraries, source tree or diagnostic plaintext are attached.
+
+`native-tts-arm-diagnostic.yml` separately runs the original Windows ARM64 CPU
+compiler command, actual CLI and portable ARM64 PE/cache checks. It uses the existing
+isolated source credential boundary and requires credential cleanup before private
+execution. Its three-day log is encrypted with the same maintainer build-log key;
+the seven-host qualification and its independent key remain unchanged.
+
+```bash
+gh workflow run native-tts-arm-diagnostic.yml --repo lwtlab/reader --ref main \
+  -f source_ref="$QA_SOURCE_SHA"
+```
+
+This diagnostic produces no app candidate or qualification status. Privacy audits
+retry ordinary DMG detach at most five times, one second apart, using the same audit
+mount. They never force detach; exhausted or unavailable cleanup still fails and
+retains the audit workspace. Scanning rules and coverage are unchanged.

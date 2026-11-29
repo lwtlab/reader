@@ -1,0 +1,71 @@
+name: Diagnostic Windows ARM64 TTS compiler
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Exact private source SHA; compiler diagnosis only, no qualification
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    runs-on: windows-11-arm
+    timeout-minutes: 35
+    env:
+      NATIVE_PLATFORM: windows-arm64-cpu
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Validate diagnostic source binding before reading credentials
+        shell: bash
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {appendFileSync} from 'node:fs';
+          import {binding} from './ci/reader-verification.mjs';
+          assert.equal(process.platform,'win32');assert.equal(process.arch,'arm64');
+          assert.match(process.env.SOURCE_REF,/^[a-f0-9]{40}$/);
+          const sha=process.env.SOURCE_REF;
+          const value=binding({head:sha,base:sha,tested:sha,pr:0,workflow:process.env.GITHUB_SHA});
+          appendFileSync(process.env.GITHUB_ENV,`VERIFICATION_BINDING=${JSON.stringify(value)}\n`);
+          JS
+      - name: Check isolated credential and encrypted transport controls
+        run: node --test ci/reader-native-source.test.mjs ci/log-crypto.test.mjs ci/private-step.test.mjs
+      - name: Fetch exact source through the existing isolated credential boundary
+        env:
+          READER_NATIVE_SOURCE_SSH_KEY: ${{ secrets.PRIVATE_SOURCE_SSH_KEY }}
+        run: node ci/reader-native-source.mjs checkout
+      - name: Require credential cleanup before any private source execution
+        if: always()
+        run: node ci/reader-native-source.mjs cleanup
+      - name: Validate immutable source and actual ARM64 host
+        run: node ci/reader-native-tts-run.mjs identity
+      - name: Initialize only pinned public native input
+        run: node ci/private-step.mjs native-submodule source git -c submodule.third_party/llama.cpp-upstream.url=https://github.com/ggml-org/llama.cpp.git submodule update --init -- third_party/llama.cpp-upstream
+      - name: Execute original compiler command without diagnostic toolset overrides
+        shell: pwsh
+        run: node ci/private-step.mjs native-build source node scripts/build-reader-local-tts.mjs --backend cpu --jobs 3 --output "$env:RUNNER_TEMP/native-build"
+      - name: Exercise actual ARM64 CLI
+        shell: pwsh
+        run: node ci/private-step.mjs native-cli source "$env:RUNNER_TEMP/native-build/bin/reader-qwen3-tts.exe" --help
+      - name: Verify portable build cache and actual ARM64 PE
+        run: node ci/reader-native-toolchain-probe.mjs
+      - name: Encrypt diagnostics with existing maintainer build key
+        if: always()
+        run: node ci/seal-log.mjs
+      - name: Retain encrypted diagnostic only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-native-arm64-compiler-encrypted-log
+          path: ${{ runner.temp }}/reader-private-build.log.enc.json
+          if-no-files-found: ignore
+          retention-days: 3

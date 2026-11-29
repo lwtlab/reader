@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtempSync,readFileSync,writeFileSync,rmSync,existsSync} from 'node:fs';
+import {mkdtempSync,readFileSync,writeFileSync,rmSync,existsSync,readdirSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -33,15 +33,29 @@ if(mode==='cmake'){
   const shell=process.env.READER_RUNTIME_BUILD_SHELL;
   assert(shell&&path.isAbsolute(shell),'Use the explicit native MSYS2 shell');
   const work=path.resolve('apps/hear/apps/desktop/.cache/ffmpeg-lgpl');
+  const owned=mkdtempSync(path.join(os.tmpdir(),'reader staged media probe '));
   try{
     execFileSync(shell,['apps/hear/apps/desktop/scripts/build-ffmpeg-lgpl.sh','--reader-media'],{stdio:'inherit',timeout:25*60*1000});
     const {verifyReaderMediaTools}=await import(pathToFileURL(path.resolve('apps/reader/scripts/reader-media-contract.mjs')));
     verifyReaderMediaTools(path.join(work,'dist/bin'));
+    if(process.env.READER_RUNTIME_OBJDUMP){
+      assert(path.isAbsolute(process.env.READER_RUNTIME_OBJDUMP));
+      for(const file of readdirSync(path.join(work,'dist/bin')).filter(name=>/\.(dll|exe)$/i.test(name))){
+        const text=execFileSync(process.env.READER_RUNTIME_OBJDUMP,['-p',path.join(work,'dist/bin',file)],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15_000});
+        console.log(JSON.stringify({file,imports:[...text.matchAll(/^\s*DLL Name:\s+([^\r\n]+)/gm)].map(match=>match[1].trim())}));
+      }
+    }
+    const staged=path.join(owned,'tools');
+    execFileSync(process.execPath,['apps/hear/apps/desktop/scripts/stage-ffmpeg.mjs','--with-ffprobe','--output',staged],{stdio:'inherit',timeout:120_000});
+    // A compiler shell can accidentally satisfy missing DLLs through its PATH.
+    verifyReaderMediaTools(staged,(file,args,options)=>execFileSync(file,args,{
+      ...options,encoding:'utf8',stdio:['ignore','pipe','pipe'],env:{...(options?.env??process.env),PATH:'',Path:''},
+    }));
   }catch(error){
     for(const relative of ['configure.log','ffmpeg-7.1.5/ffbuild/config.log','lame-configure.log','lame-make.log']){
       const file=path.join(work,relative);
       if(existsSync(file))console.log(`PRIVATE ${relative}\n`+readFileSync(file,'utf8').split(/\r?\n/).slice(-160).join('\n'));
     }
     throw error;
-  }
+  }finally{rmSync(owned,{recursive:true,force:true});}
 }

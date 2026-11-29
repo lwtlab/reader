@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
 import { isHermesCrossStringMatch } from "./release/hermes-strings.mjs";
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -57,6 +58,16 @@ function command(binary, args, maxBuffer = 1024 * 1024) {
   // Never print subprocess stderr: it may contain a sensitive source line or absolute path.
   if (r.error || r.signal) throw new Error("Privacy scanner tool unavailable, timed out or failed");
   return r;
+}
+
+export async function detachAuditMount(mount, { run = command, wait = delay } = {}) {
+  // Readers can release the read-only volume slightly after their final read.
+  // Keep the original success requirement and never force an audit unmount.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (run("hdiutil", ["detach", mount]).status === 0) return;
+    if (attempt < 4) await wait(1000);
+  }
+  throw new Error("DMG cleanup failed; mounted audit workspace retained");
 }
 
 function loadAsar(projectDir) {
@@ -870,7 +881,7 @@ export async function scanReleasePrivacy(input, { projectDir = path.join(reposit
       limitations: ["Pattern scanning cannot establish consent or detect all personal content; review screenshots, audio and sample assets separately."] };
   } finally {
     for (const mount of mounts.reverse()) {
-      if (command("hdiutil", ["detach", mount]).status !== 0) throw new Error("DMG cleanup failed; mounted audit workspace retained");
+      await detachAuditMount(mount);
     }
     rmSync(temp, { recursive: true, force: true });
   }
