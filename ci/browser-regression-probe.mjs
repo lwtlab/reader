@@ -6,22 +6,27 @@ import {pathToFileURL} from 'node:url';
 
 // Fixed diagnostic lanes, never a replacement for the unchanged 33-task qualification.
 const lanes={
-  browser:['runtime-assets','reader-browser-integration'],
-  spa:['runtime-assets','web-application-build','web-production-build','web-prune','web-build-artifacts','web-spa'],
+  browser:'reader-browser-integration',
+  spa:'web-spa',
 };
 const lane=process.argv[2];
 assert(Object.hasOwn(lanes,lane),'Choose browser or spa diagnostic');
 assert.match(process.env.SOURCE_REF??'',/^[a-f0-9]{40}$/);
 const root=process.cwd(),load=relative=>import(pathToFileURL(path.join(root,relative)));
 const runtime=await load('scripts/verify-runtime.mjs');
-const {tasks}=await load('scripts/verify-tasks.mjs');
+const {plan}=await load('scripts/verify-tasks.mjs');
 const {verificationInputs}=await load('scripts/verify-reuse.mjs');
-const ids=lanes[lane],selected=new Set(ids);
-const entries=ids.map(id=>{
-  const found=tasks.filter(task=>task.id===id);assert.equal(found.length,1,`Missing/duplicate diagnostic task ${id}`);
-  // Only diagnostic prerequisites are executed. No omitted task is marked PASS.
-  return {...found[0],dependencies:found[0].dependencies.filter(dep=>selected.has(dep))};
-});
+const ordered=plan('full'),byId=new Map(ordered.map(task=>[task.id,task]));
+assert.equal(byId.size,ordered.length,'Duplicate diagnostic task');
+const selected=new Set();
+function include(id){
+  const task=byId.get(id);assert(task,`Missing diagnostic task ${id}`);
+  if(selected.has(id))return;selected.add(id);for(const dependency of task.dependencies)include(dependency);
+}
+include(lanes[lane]);
+// Preserve every original prerequisite and its ordering/command/environment.
+// Unrelated tasks are absent, never relabelled PASS or a full qualification.
+const entries=ordered.filter(task=>selected.has(task.id)),ids=entries.map(task=>task.id);
 const before=runtime.sourceState(root);assert.equal(before.head,process.env.SOURCE_REF);assert.equal(before.dirty,false);
 const inputs=verificationInputs(root,entries);
 const scratch=mkdtempSync(path.join(os.tmpdir(),'reader-browser-diagnostic-'));

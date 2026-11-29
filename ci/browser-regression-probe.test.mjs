@@ -25,8 +25,10 @@ export async function executePlan(entries,context,run,observe){assert.equal(cont
 export function cleanupContainers(){record('cleanup',true);if(process.env.PROBE_CLEANUP_FAIL==='1')throw Error('Authored cleanup failure');}
 `);
     writeFileSync(path.join(scripts,'verify-tasks.mjs'),`
-const ids=['runtime-assets','reader-browser-integration','web-application-build','web-production-build','web-prune','web-build-artifacts','web-spa'];
-export const tasks=ids.filter(id=>id!==process.env.PROBE_MISSING).map((id,i)=>({id,cwd:'apps/reader',command:['node','AUTHORED',id],dependencies:id==='runtime-assets'?['omitted-quick']:id==='reader-browser-integration'?['runtime-assets']:[ids[i-1]],env:id==='web-spa'?{NODE_OPTIONS:'--dns-result-order=ipv4first'}:{}}));
+import assert from 'node:assert/strict';
+const ids=['authored-prerequisite','runtime-assets','reader-browser-integration','web-application-build','web-production-build','web-prune','web-build-artifacts','web-spa','unrelated-task'];
+const tasks=ids.filter(id=>id!==process.env.PROBE_MISSING).map((id,i)=>({id,cwd:'apps/reader',command:['node','AUTHORED',id],dependencies:i===0||id==='unrelated-task'?[]:id==='reader-browser-integration'||id==='web-application-build'?['runtime-assets']:[ids[i-1]],env:id==='web-spa'?{NODE_OPTIONS:'--dns-result-order=ipv4first'}:{}}));
+export function plan(profile){assert.equal(profile,'full');return tasks;}
 `);
     writeFileSync(path.join(scripts,'verify-reuse.mjs'),`
 let calls=0;export function verificationInputs(){return{sha256:process.env.PROBE_INPUT_DRIFT==='1'&&calls++?'changed':'stable'};}
@@ -54,8 +56,9 @@ let calls=0;export function verificationInputs(){return{sha256:process.env.PROBE
       const isolation=events.find(row=>row.event==='isolate').value;assert(!existsSync(isolation.scratch));
       const executed=events.find(row=>row.event==='execute').value;assert.equal(executed.dataIsolated,true);
       const ids=executed.entries.map(row=>row.id);
-      assert.deepEqual(ids,lane==='browser'?['runtime-assets','reader-browser-integration']:['runtime-assets','web-application-build','web-production-build','web-prune','web-build-artifacts','web-spa']);
+      assert.deepEqual(ids,lane==='browser'?['authored-prerequisite','runtime-assets','reader-browser-integration']:['authored-prerequisite','runtime-assets','web-application-build','web-production-build','web-prune','web-build-artifacts','web-spa']);
       for(const row of executed.entries){assert.deepEqual(row.command,['node','AUTHORED',row.id]);assert(row.dependencies.every(dep=>ids.includes(dep)));}
+      assert.deepEqual(executed.entries.find(row=>row.id==='runtime-assets').dependencies,['authored-prerequisite']);
       if(lane==='spa')assert.deepEqual(executed.entries.at(-1).env,{NODE_OPTIONS:'--dns-result-order=ipv4first'});
     }
     assert.match(readFileSync(path.join(root,'reader-private-build.log'),'utf8'),/SYNTHETIC_PRIVATE_BROWSER_CONTEXT/);

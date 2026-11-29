@@ -134,7 +134,8 @@ mandatory. Website deployment remains separately gated.
 
 `browser-regression-probes.yml` runs the original `reader-browser-integration` or
 `web-spa` task and its fixed diagnostic build prerequisites on Ubuntu 24.04.
-Commands, task environment, full preflight, isolated synthetic storage/Postgres and
+The complete original dependency closure (including quick checks), commands, task
+environment, full preflight, isolated synthetic storage/Postgres and
 owned-process/container cleanup come from the exact private source's existing verifier.
 The independent lanes omit unrelated qualification tasks; they produce no full receipt,
 do not write commit statuses and cannot replace the mandatory 33-task run.
