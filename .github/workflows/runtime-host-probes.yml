@@ -1,0 +1,102 @@
+name: Diagnostic runtime host prerequisites
+run-name: Runtime host probe ${{ inputs.target }}
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Exact private source SHA; diagnostic only, no candidate or release receipt
+        required: true
+        type: string
+      target:
+        description: Native prerequisite probe
+        required: true
+        default: all
+        type: choice
+        options: [all, darwin-arm64, win32-x64]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  targets:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        env:
+          PROBE_TARGET: ${{ inputs.target }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {appendFileSync} from 'node:fs';
+          assert.match(process.env.SOURCE_REF,/^[a-f0-9]{40}$/);
+          const targets=[{id:'darwin-arm64',os:'macos-15'},{id:'win32-x64',os:'windows-latest'}];
+          assert(['all',...targets.map(t=>t.id)].includes(process.env.PROBE_TARGET));
+          const include=targets.filter(t=>process.env.PROBE_TARGET==='all'||process.env.PROBE_TARGET===t.id);
+          appendFileSync(process.env.GITHUB_OUTPUT,`matrix=${JSON.stringify({include})}\n`);
+          JS
+  probe:
+    needs: targets
+    name: ${{ matrix.id }} prerequisites (diagnostic)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Check private diagnostic transport
+        run: node --test ci/log-crypto.test.mjs ci/private-step.test.mjs
+      - name: Checkout exact private source read-only
+        uses: actions/checkout@v4
+        with:
+          repository: lwtlab/lwt-core
+          ref: ${{ inputs.source_ref }}
+          path: source
+          ssh-key: ${{ secrets.PRIVATE_SOURCE_SSH_KEY }}
+          persist-credentials: false
+          submodules: false
+      - name: Install fixed CMake on macOS
+        if: runner.os == 'macOS'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/reader-cmake"
+          "$RUNNER_TEMP/reader-cmake/bin/python" -m pip install cmake==3.31.6 ninja==1.11.1.3
+          echo "$RUNNER_TEMP/reader-cmake/bin" >> "$GITHUB_PATH"
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: >-
+            make nasm diffutils mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-zlib
+      - name: Diagnose original CMake mapping with authored native bytes
+        if: runner.os == 'macOS'
+        run: node ci/private-step.mjs cmake-probe source node ../ci/runtime-host-probe.mjs cmake
+      - name: Diagnose media prerequisites in the explicit MSYS2 shell
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: >-
+          READER_RUNTIME_BUILD_SHELL="$(cygpath -w /usr/bin/bash)"
+          node ci/private-step.mjs media-probe source node ../ci/runtime-host-probe.mjs media
+      - name: Encrypt private diagnostics
+        if: always()
+        run: node ci/seal-log.mjs
+      - name: Upload encrypted diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-runtime-${{ matrix.id }}-encrypted-log
+          path: ${{ runner.temp }}/reader-private-build.log.enc.json
+          if-no-files-found: ignore
+          retention-days: 3

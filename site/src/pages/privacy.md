@@ -4,7 +4,7 @@ title: 桌面 Reader 与浏览器扩展隐私说明
 description: 首发桌面应用与配套浏览器扩展的数据去向、权限和用户控制。
 ---
 
-更新日期：2026 年 11 月 27 日。本页说明桌面 Reader 与配套扩展的数据使用；可用版本及更新方式以下载页和对应版本说明为准。
+更新日期：2026 年 11 月 30 日。本页说明桌面 Reader 与配套扩展的数据使用；可用版本及更新方式以下载页和对应版本说明为准。
 
 本页下方提供英文说明（English version below）。
 
@@ -13,6 +13,12 @@ description: 首发桌面应用与配套浏览器扩展的数据去向、权限�
 桌面 Reader 默认免登录。导入资料、标注、生词、复习记录和配置保存在本机资料目录。
 联网抓取网页会访问来源网站；在线词典、语音及 AI 功能会访问用户选择的服务。
 AI 数据共享需另行确认，普通阅读不要求启用 AI。远程服务的运营者负责其存储和保留政策。
+
+本地语音模型只在你主动下载时取得。下载会连接清单固定的公开模型托管方及其 CDN，
+这些服务可接收所请求的模型版本、IP 地址和常规连接信息，不接收书库正文或录音。
+模型文件、选择状态及外部目录引用保存在本机；它们不加入个人同步设置。
+本地模型在桌面 Reader 上处理输入，复用的外部模型目录只读，不由 Reader 删除或修改。
+在线语音引擎仍会将要朗读的文本交给对应服务；已选本地模型校验失败不会自动改用在线语音。
 
 ## 浏览器剪藏
 
@@ -57,7 +63,7 @@ DEB 下载需确认，验证后由用户另行打开系统安装器处理权限�
 
 ## English privacy notice
 
-Updated 27 November 2026. This notice covers Reader desktop and its companion extension.
+Updated 30 November 2026. This notice covers Reader desktop and its companion extension.
 Available versions and update methods are described on the download page and in each release.
 
 Reader desktop uses a local library without requiring a login. Imported documents,
@@ -65,6 +71,14 @@ annotations, vocabulary, review records and settings are stored on your computer
 Fetching a URL contacts its source website. Optional dictionaries, speech and AI
 features contact the services you choose. AI content sharing requires separate
 confirmation; ordinary reading does not require AI.
+
+Local speech models download only when you explicitly request them. Downloads contact
+the pinned public model host and its CDN, which can receive the requested model version,
+your IP address and ordinary connection information, but not library text or recordings.
+Model files, selections and external folder references stay on your device and are not
+added to personal sync preferences. Local models process input on your desktop; reused
+external model folders are read-only. Online speech engines send the text to their service.
+Failed verification of a selected local model does not automatically switch to online speech.
 
 Reader Clipper reads the current page's URL and content when you activate it to
 save or annotate that page. It defaults to local Reader and does not continuously

@@ -108,3 +108,21 @@ node ci/decrypt-log.mjs reader-private-build.log.enc.json /secure/path/build-log
 Runtime JavaScript remains readable in Electron packages. Packaging omits development metadata/source maps; no binary confidentiality claim is made. Production launchers retain the Chromium sandbox. Explicit AppImage compatibility and restricted offline QA that disable it require separate, clearly scoped evidence.
 
 The 0.1.x development chronology, original failures, runs and local observations are retained in [historical candidate notes](README-history-2026-11-01.md). Those dates, temporary paths and credential-pending statements are historical, not current instructions or fresh acceptance receipts.
+
+### Native runtime prerequisites (diagnostic only)
+
+Before a cold four-target candidate build, `runtime-host-probes.yml` can check the
+macOS compiler path-mapping contract and Windows Reader media compilation separately.
+It accepts an exact private source SHA and runs only by maintainer dispatch on public
+runners. Windows uses the explicit MSYS2 UCRT shell; generic Git Bash redirection must
+not replace that toolchain. All detailed output remains in encrypted diagnostics.
+
+```bash
+gh workflow run runtime-host-probes.yml --repo lwtlab/reader --ref main \
+  -f source_ref="$QA_SOURCE_SHA" -f target=all
+```
+
+Set `QA_SOURCE_SHA` to the reviewed private source commit first. Targets are `all`,
+`darwin-arm64` or `win32-x64`. A green probe is not a candidate, model-quality,
+installation, signing, update or release receipt. The existing candidate gates remain
+mandatory. Website deployment remains separately gated.

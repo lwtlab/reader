@@ -13,6 +13,23 @@ description: 选择适合电脑的安装包，核验来源与版本，保留自�
 AI、联网词典和语音取决于相应服务、工具与模型；缺少资源时会给出提示，不能据此认为模型已随包提供。
 PDF 的显示与提取仍可能受文件结构影响。浏览器扩展需单独安装，并配对到你选择的 Reader。
 
+<h2 id="local-models">配置本地语音模型</h2>
+
+从 0.26.3 起，core 桌面包提供本地识别、合成与媒体处理的执行程序，模型权重仍需单独取得。
+打开“管理中心 → 语音服务”，分别查看转写、发音对齐、中英文语音和英语语音模型。
+
+1. 主动下载所需模型，或使用已有目录；目录内的文件会按固定清单校验。
+2. 下载或校验完成后，在对应选择框中选中模型。进入设置、启动 Reader 或开始阅读不会自动下载模型。
+3. 本地转写、强制对齐和语音合成使用独立资源。只安装转写模型不能启用全部跟读功能；
+   本地 Kokoro 合成支持英语，Qwen 合成支持中英文。
+
+模型保存在本机。复用 Hear 或其他外部目录时，Reader 只读校验，不移动、修改或删除原文件。
+“删除 Reader 副本”只用于 Reader 管理且未被使用的资源；“移除引用”不删除外部模型。
+正在执行的任务继续使用开始时的模型，切换选择影响后续任务。已选模型损坏时会拒绝执行，
+请重新校验或修复；不会因为校验尚未完成而把这次本地任务转发给在线语音服务。
+
+本机书库与另行部署的在线 Reader 账号是不同资料库，安装模型不会自动将两者合并或同步。
+
 目前只有 macOS 安装包经过 Developer ID 签名和 Apple 公证；Windows 与 Linux 安装包均未提供平台代码签名。
 支持在线更新的版本还会用 Reader 项目的 Ed25519 签名验证更新清单与安装包摘要。
 这项更新来源验证不等于操作系统的发布者签名，也不会消除 Windows 的“未知发布者”或 SmartScreen 提示。
@@ -42,7 +59,7 @@ Windows 安装版与 Portable 目前**不提供代码签名**，系统可能显�
 
 <h2 id="linux">Linux：DEB 与 AppImage</h2>
 
-正式版本和文件名以下载页为准。下面的 0.26.1 文件名是命令示例，请替换成实际下载的版本。
+正式版本和文件名以下载页为准。下面的 0.26.3 文件名是命令示例，请替换成实际下载的版本。
 
 Ubuntu / Debian 用户可选择 DEB，按系统软件安装器的提示安装后，从应用菜单启动 Reader。
 DEB 的正常启动保留 Chromium 沙箱；AppImage 不需要先安装 DEB。
@@ -50,8 +67,8 @@ DEB 的正常启动保留 Chromium 沙箱；AppImage 不需要先安装 DEB。
 使用 AppImage 时，在下载目录打开终端，先赋予运行权限，再正常启动：
 
 ```bash
-chmod u+x Reader-0.26.1-linux-x64-core.AppImage
-./Reader-0.26.1-linux-x64-core.AppImage
+chmod u+x Reader-0.26.3-linux-x64-core.AppImage
+./Reader-0.26.3-linux-x64-core.AppImage
 ```
 
 如果 Ubuntu 24.04 等系统提示 sandbox helper 或用户命名空间权限错误，可选择 DEB；
@@ -63,7 +80,7 @@ chmod u+x Reader-0.26.1-linux-x64-core.AppImage
 Reader 不会自动添加此参数。希望保留这层保护的用户应选择 DEB 的正常启动方式。
 
 ```bash
-./Reader-0.26.1-linux-x64-core.AppImage --no-sandbox
+./Reader-0.26.3-linux-x64-core.AppImage --no-sandbox
 ```
 
 兼容启动不需要 `sudo`、FUSE2 或修改系统 AppArmor/sysctl 设置。不要以 root 身份运行 Reader。
@@ -81,16 +98,16 @@ Reader 不会自动添加此参数。希望保留这层保护的用户应选择 
 
 ```bash
 # macOS：将文件名替换成实际下载的文件
-shasum -a 256 Reader-0.26.1-mac-arm64-core.dmg
+shasum -a 256 Reader-0.26.3-mac-arm64-core.dmg
 
 # Linux
-sha256sum Reader-0.26.1-linux-x64-core.AppImage
+sha256sum Reader-0.26.3-linux-x64-core.AppImage
 ```
 
 Windows PowerShell 示例：
 
 ```powershell
-Get-FileHash .\Reader-0.26.1-win-x64-core-setup.exe -Algorithm SHA256
+Get-FileHash .\Reader-0.26.3-win-x64-core-setup.exe -Algorithm SHA256
 ```
 
 摘要必须与正式版本的记录完全一致。SHA-256 用于核对文件字节，不能代替发布者签名或确认来源可信。
