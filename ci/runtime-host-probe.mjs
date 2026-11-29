@@ -41,7 +41,7 @@ if(mode==='cmake'){
     if(process.env.READER_RUNTIME_OBJDUMP){
       assert(path.isAbsolute(process.env.READER_RUNTIME_OBJDUMP));
       for(const file of readdirSync(path.join(work,'dist/bin')).filter(name=>/\.(dll|exe)$/i.test(name))){
-        const text=execFileSync(process.env.READER_RUNTIME_OBJDUMP,['-p',path.join(work,'dist/bin',file)],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15_000});
+        const text=execFileSync(process.env.READER_RUNTIME_OBJDUMP,['-p',path.join(work,'dist/bin',file)],{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15_000,maxBuffer:64*1024*1024});
         console.log(JSON.stringify({file,imports:[...text.matchAll(/^\s*DLL Name:\s+([^\r\n]+)/gm)].map(match=>match[1].trim())}));
       }
     }
