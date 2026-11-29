@@ -12,21 +12,29 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const payload = path.join(root, "payload");
   mkdirSync(payload);
-  return { root, payload, write(name, body) {
-    const file = path.join(payload, name);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, body);
-    return file;
-  } };
+  return {
+    root,
+    payload,
+    write(name, body) {
+      const file = path.join(payload, name);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, body);
+      return file;
+    },
+  };
 }
 
 test("public dependency material requires the exact value, whole source file, rule and location", async (t) => {
   const f = fixture(t);
   const scripts = path.join(f.root, "owned-scanner/scripts");
   mkdirSync(path.join(scripts, "release"), { recursive: true });
-  for (const name of ["release-privacy.mjs", "release/privacy-gitleaks.toml", "release/hermes-strings.mjs"])
+  for (const name of [
+    "release-privacy.mjs",
+    "release/privacy-gitleaks.toml",
+    "release/hermes-strings.mjs",
+  ])
     writeFileSync(path.join(scripts, name), readFileSync(new URL("../" + name, import.meta.url)));
-  const hash = value => createHash("sha256").update(value).digest("hex");
+  const hash = (value) => createHash("sha256").update(value).digest("hex");
   const seed = hash("authored synthetic public SDK material");
   const jwt = [
     Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url"),
@@ -45,18 +53,38 @@ test("public dependency material requires the exact value, whole source file, ru
     const body = `${rule === "generic-api-key" ? "api_key" : "public_marker"} = '${value}'\n`;
     return { rule, value, suffix, body };
   });
-  const policy = { schemaVersion: 1, files: [], matches: records.map(row => ({
-    id: "authored-" + row.rule, format: "public-dependency-constant", rule: row.rule,
-    suffix: row.suffix, sha256: hash(row.value), fileSha256: hash(row.body),
-    source: "https://example.invalid/authored-sdk", reason: "Authored synthetic test material, never an account credential",
-  })) };
+  const policy = {
+    schemaVersion: 1,
+    files: [],
+    matches: records.map((row) => ({
+      id: "authored-" + row.rule,
+      format: "public-dependency-constant",
+      rule: row.rule,
+      suffix: row.suffix,
+      sha256: hash(row.value),
+      fileSha256: hash(row.body),
+      source: "https://example.invalid/authored-sdk",
+      reason: "Authored synthetic test material, never an account credential",
+    })),
+  };
   const policyFile = path.join(scripts, "release/privacy-public-data.json");
-  const aws = policy.matches.find(row => row.rule === "aws-access-token");
+  const aws = policy.matches.find((row) => row.rule === "aws-access-token");
   policy.matches.push({ ...aws, id: "authored-aws-byte-rule", rule: "provider-token" });
   writeFileSync(policyFile, JSON.stringify(policy));
   for (const row of records) f.write(row.suffix, row.body);
   const scan = () => {
-    const run = spawnSync(process.execPath, [path.join(scripts, "release-privacy.mjs"), f.payload, "--profile", "desktop", "--project-dir", projectDir], { encoding: "utf8" });
+    const run = spawnSync(
+      process.execPath,
+      [
+        path.join(scripts, "release-privacy.mjs"),
+        f.payload,
+        "--profile",
+        "desktop",
+        "--project-dir",
+        projectDir,
+      ],
+      { encoding: "utf8" },
+    );
     assert.ok([0, 1].includes(run.status), "Owned scanner must finish completely");
     return JSON.parse(run.stdout);
   };
