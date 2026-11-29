@@ -256,6 +256,14 @@ jobs:
         if: inputs.include_runtime
         run: node ci/private-step.mjs notices-decoder source/apps/reader node scripts/desktop-python-decoder.mjs
 
+      - name: Check Windows native compiler privacy before runtime compilation
+        if: inputs.include_runtime && runner.os == 'Windows'
+        env:
+          CMAKE_TOOLCHAIN_FILE: ${{ github.workspace }}/ci/windows-native-release.cmake
+        run: >-
+          node ci/private-step.mjs windows-compiler-privacy source/apps/reader node --test
+          scripts/native-build-privacy.test.mjs
+
       - name: Build Reader media tools on Unix
         if: inputs.include_runtime && runner.os != 'Windows'
         timeout-minutes: 25
@@ -272,7 +280,11 @@ jobs:
         timeout-minutes: 35
         env:
           READER_DESKTOP_SPEECH_SOURCE: ${{ github.workspace }}/source/.desktop-runtime/kit
-        run: node ci/private-step.mjs speech-runtime source/apps/reader node scripts/prepare-desktop-runtime.mjs --output "$READER_DESKTOP_SPEECH_SOURCE" --jobs 3
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            export CMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ci/windows-native-release.cmake"
+          fi
+          node ci/private-step.mjs speech-runtime source/apps/reader node scripts/prepare-desktop-runtime.mjs --output "$READER_DESKTOP_SPEECH_SOURCE" --jobs 3
 
       - name: Link reviewed host tests to the application dependencies without reinstalling
         if: inputs.qa_source_ref != ''
@@ -723,6 +735,8 @@ jobs:
       - name: Test native installer archive privacy
         run: node ci/private-step.mjs installer-privacy source/apps/reader node scripts/windows-installer-privacy.mjs ../../../ci/privacy-candidates.mjs
       - name: Test native compiler privacy
+        env:
+          CMAKE_TOOLCHAIN_FILE: ${{ github.workspace }}/ci/windows-native-release.cmake
         run: >-
           node ci/private-step.mjs compiler-privacy source/apps/reader node --test
           scripts/native-build-privacy.test.mjs scripts/windows-native-paths.test.mjs scripts/windows-rust-privacy.test.mjs

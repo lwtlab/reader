@@ -165,3 +165,10 @@ This diagnostic produces no app candidate or qualification status. Privacy audit
 retry ordinary DMG detach at most five times, one second apart, using the same audit
 mount. They never force detach; exhausted or unavailable cleanup still fails and
 retains the audit workspace. Scanning rules and coverage are unchanged.
+
+Windows native compiler probes use `ci/windows-native-release.cmake` through CMake's
+[`CMAKE_TOOLCHAIN_FILE` environment variable](https://cmake.org/cmake/help/latest/envvar/CMAKE_TOOLCHAIN_FILE.html).
+It selects Release for real `try_compile`/`try_run` checks, matching the shipped native
+configuration. Source path mappings and compiler checks remain enabled. A compiler-privacy
+preflight runs before the media/runtime producer; the focused Windows contracts lane uses the
+same configuration. Other target candidates can retain their own unchanged source/tooling receipts.
