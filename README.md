@@ -21,6 +21,9 @@ before packaging. Model downloads remain user initiated. `include_runtime=false`
 for older source baselines that predate this producer; it does not certify local speech/media
 capability. The update profile and all existing final-byte privacy/native acceptance gates remain
 `core` and unchanged. Native preparation has a separate bounded hour in the total job budget.
+Linux preparation explicitly installs `zstd` to decode the pinned Python notices archive;
+Ubuntu 22.04's 7-Zip 21.07 predates Zstandard support. New-source runtime preparation checks
+an authored Zstandard frame before downloads or native compilation and retains all original notices.
 
 Native candidates verify frozen source-input and original-notice bytes immediately after submodule
 checkout, before installing native tools or Reader dependencies; this early integrity check does not
