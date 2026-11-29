@@ -5,7 +5,7 @@ import { chmodSync, closeSync, createReadStream, existsSync, lstatSync, mkdirSyn
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { isHermesCrossStringMatch } from "./release/hermes-strings.mjs";
 
@@ -14,6 +14,14 @@ const config = path.join(repository, "scripts/release/privacy-gitleaks.toml");
 const publicDataFile = path.join(repository, "scripts/release/privacy-public-data.json");
 const hermesPolicyFile = path.join(repository, "scripts/release/hermes-strings.mjs");
 const publicData = JSON.parse(readFileSync(publicDataFile, "utf8"));
+function reviewedDependencyConstant(rule, label, fileSha256, secretSha256) {
+  if (!["generic-api-key", "jwt", "gcp-api-key", "aws-access-token", "provider-token"].includes(rule)) return null;
+  return publicData.matches.find(item =>
+    item.format === "public-dependency-constant" && item.rule === rule &&
+    /^[a-f0-9]{64}$/.test(item.fileSha256 ?? "") && item.fileSha256 === fileSha256 &&
+    item.sha256 === secretSha256 && typeof item.suffix === "string" && item.suffix.length > 0 &&
+    (label === item.suffix || label.endsWith("/" + item.suffix)));
+}
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const defaultOnlyPrerender = data => data?.version === 4 && isRecord(data.routes) && isRecord(data.dynamicRoutes) && !Object.keys(data.dynamicRoutes).length && Object.keys(data.routes).every(r => ["/_not-found", "/_global-error", "/apple-icon.png", "/favicon.ico", "/icon.png", "/manifest.webmanifest"].includes(r));
 const previewFields = ["previewModeId", "previewModeSigningKey", "previewModeEncryptionKey"];
@@ -611,6 +619,15 @@ export async function scanReleasePrivacy(input, { projectDir = path.join(reposit
       if (bytes.nextRouteMetadataPath) notices.push({ rule: "next-api-route-metadata-path", file: label });
       for (const rule of bytes.rules) {
         if (rule === "developer-home" && /\.asar$/i.test(file)) continue;
+        if (rule === "provider-token" && stat.size <= 1024 * 1024) {
+          const pattern = contentRules.find(([name]) => name === rule)[1];
+          const matches = [...readFileSync(file, "utf8").matchAll(new RegExp(pattern.source, "g"))];
+          const reviewed = matches.map(match => reviewedDependencyConstant(rule, label, bytes.sha256, createHash("sha256").update(match[0]).digest("hex")));
+          if (reviewed.length && reviewed.every(Boolean)) {
+            for (const item of reviewed) notices.push({ rule: "reviewed-public-data", reviewId: item.id, file: label });
+            continue;
+          }
+        }
         const reviewed = rule === "developer-home" && publicData.files.find(p => p.rule === rule && bytes.sha256 === p.sha256 && (label === p.suffix || label.endsWith("/" + p.suffix)));
         if (reviewed) notices.push({ rule: "reviewed-public-data", reviewId: reviewed.id, file: label });
         else add(rule, label);
@@ -761,6 +778,11 @@ export async function scanReleasePrivacy(input, { projectDir = path.join(reposit
           continue;
         }
         await describeAsarMatch(scannedFile, row);
+        const dependency = reviewedDependencyConstant(row.RuleID, label, fileDigests.get(scannedFile), createHash("sha256").update(row.Secret).digest("hex"));
+        if (dependency) {
+          accept({ rule: "reviewed-public-data", reviewId: dependency.id, file: label });
+          continue;
+        }
         if (row.RuleID === "generic-api-key" || row.RuleID === "next-manifest-key") {
           const secretHash = createHash("sha256").update(row.Secret).digest("hex");
           const reviewed = publicData.matches.find(p => {
@@ -860,7 +882,11 @@ export async function requireReleasePrivacy(input, options) {
   return report;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+function invokedAsCommand() {
+  try { return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); }
+  catch { return false; }
+}
+if (invokedAsCommand()) {
   try {
     const { positionals, values } = parseArgs({ allowPositionals: true, options: { "project-dir": { type: "string" }, profile: { type: "string", default: "generic" } } });
     if (positionals.length !== 1) throw new Error("Invalid audit arguments");
