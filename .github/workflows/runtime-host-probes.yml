@@ -95,6 +95,27 @@ jobs:
         env:
           READER_INSTALLER_TEST_DISPOSABLE: '1'
         run: node ci/private-step.mjs volume-probe source node ../ci/runtime-volume-probe.mjs
+      - name: Verify immutable historical Intel diagnostic carrier
+        if: matrix.id == 'darwin-x64'
+        id: volume-baseline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node ci/runtime-volume-carrier.mjs verify
+      - name: Download the verified historical diagnostic carrier
+        if: matrix.id == 'darwin-x64'
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.volume-baseline.outputs.run_id }}
+          artifact-ids: ${{ steps.volume-baseline.outputs.artifact_id }}
+          merge-multiple: true
+          path: diagnostic-baseline
+      - name: Reproduce original capacity workload with the historical signed carrier
+        if: matrix.id == 'darwin-x64'
+        env:
+          READER_INSTALLER_TEST_DISPOSABLE: '1'
+        run: node ci/private-step.mjs volume-product-probe source node ../ci/runtime-volume-carrier.mjs run
       - name: Diagnose original CMake mapping with authored native bytes
         if: matrix.id == 'darwin-arm64'
         run: node ci/private-step.mjs cmake-probe source node ../ci/runtime-host-probe.mjs cmake

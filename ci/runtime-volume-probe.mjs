@@ -10,7 +10,8 @@ assert.equal(process.platform,'darwin');
 const {boundedStorageVolume,fillBoundedVolume,readMacStoragePlist,captureMacStorageIdentity,detachOwnedMacStorageImage}=await import(pathToFileURL(path.resolve('apps/reader/scripts/desktop-storage-volume.mjs')));
 let failed=false;
 for(let attempt=1;attempt<=3;attempt++){
-  const root=mkdtempSync(path.join(process.env.RUNNER_TEMP||os.tmpdir(),'reader-owned-apfs-diagnostic-'));
+  // Match smoke-desktop-package's actual host filesystem and temporary root.
+  const root=mkdtempSync(path.join(os.tmpdir(),'reader-owned-apfs-diagnostic-'));
   const volume=boundedStorageVolume(root);let detached=false,cleanupAttempted=false,stage='open';
   try{
     await volume.open();
