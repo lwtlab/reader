@@ -1,4 +1,3 @@
-import {realpathSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {binding} from './reader-verification.mjs';
@@ -6,7 +5,7 @@ import {profiles,contract,fingerprint,result,validateResult} from './reader-reli
 import {pollChecks,CHECKS_REF,checkProfile} from './reader-checks-control.mjs';
 import {executeTasks} from './reader-reliability-run.mjs';
 import {reportReliability} from './reader-reliability-control.mjs';
-import {mkdtempSync,mkdirSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync,readFileSync,realpathSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {generateKeyPairSync} from 'node:crypto';
+import {generateKeyPairSync,createPublicKey,createHash} from 'node:crypto';
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,symlinkSync,copyFileSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -141,10 +141,33 @@ test('artifact digest, run binding, exact ZIP name and redirect authentication a
       assert.equal(options.headers,undefined);return {ok:true,body:(async function*(){yield bytes;})()};
     };
     assert.deepEqual(await readReceipt(async()=>({artifacts:[row]}),value,123,1,'TOKEN',transport),receipt());
+    // One bounded reader serves the independent legacy and native profiles.
+    // Its caller still validates each returned payload against that profile.
+    const prefixes=['reader-llama-cpu-result','reader-reliability-result','reader-native-tts-result',
+      ...['linux-x64-cpu','linux-arm64-cpu','macos-x64-cpu','macos-arm64-cpu','macos-arm64-metal','windows-x64-cpu','windows-arm64-cpu'].map(id=>`reader-native-tts-platform-${id}`)];
+    for(const prefix of prefixes)assert.deepEqual(await readReceipt(async()=>({artifacts:[{...row,name:`${prefix}-123-1`}]}),value,123,1,'TOKEN',transport,{prefix}),receipt());
+    for(const prefix of ['reader-native-tts-platform-windows-arm64-cuda','reader-native-tts-platform-linux-x64-cpu-extra','reader-reliability-result-extra'])await assert.rejects(readReceipt(async()=>assert.fail('Unknown prefixes must be rejected before network access'),value,123,1,'TOKEN',transport,{prefix}));
     for(const changed of [{...row,digest:`sha256:${'0'.repeat(64)}`},{...row,expired:true},{...row,workflow_run:{id:456,head_sha:value.workflow}}])await assert.rejects(readReceipt(async()=>({artifacts:[changed]}),value,123,1,'TOKEN',transport));
     writeFileSync(path.join(temp,'private.txt'),'PRIVATE');execFileSync('zip',['-q','result.zip','private.txt'],{cwd:temp});
     const extra=readFileSync(path.join(temp,'result.zip'));await assert.rejects(readReceipt(async()=>({artifacts:[{...row,digest:`sha256:${digest(extra)}`,size_in_bytes:extra.length}]}),value,123,1,'TOKEN',async(address,options)=>String(address).startsWith('https://api.github.com/')?transport(address,options):{ok:true,body:(async function*(){yield extra;})()}));
   } finally {rmSync(temp,{recursive:true,force:true});}
+});
+test('discovery-only operation excludes every execution resolver across all scopes',()=>{
+  const yaml=readFileSync(new URL('../.github/workflows/reader-private-verify.yml',import.meta.url),'utf8');
+  const jobs=['resolve','resolve-reliability','resolve-checks','resolve-native','resolve-auth-probe'];
+  // These stored GitHub conditions use JavaScript-compatible comparisons plus
+  // contains/fromJSON. Exercise the actual expressions, rather than a copy.
+  const conditions=jobs.map(id=>{
+    const match=yaml.match(new RegExp(`^  ${id}:\\n    if: ([^\\n]+)`,'m'));assert(match,`${id} condition missing`);
+    return [id,new Function('github','inputs','contains','fromJSON',`return (${match[1]});`)];
+  });
+  const select=(event,operation,scope)=>conditions.filter(([,run])=>run({event_name:event},{operation,scope},(list,value)=>list.includes(value),JSON.parse)).map(([id])=>id);
+  const expected={full:'resolve','llama-cpu':'resolve','sync-journey':'resolve-reliability','large-library':'resolve-reliability','playback-soak':'resolve-reliability','reliability-discovery':null,'public-integration':'resolve-checks','release-privacy':'resolve-checks','checks-discovery':null,'native-tts':'resolve-native','native-auth-probe':'resolve-auth-probe','native-toolchain-probe':'resolve-auth-probe','':'resolve'};
+  for(const [scope,id] of Object.entries(expected)){
+    assert.deepEqual(select('workflow_dispatch','poll',scope),[],`poll must only discover: ${scope}`);
+    assert.deepEqual(select('schedule',undefined,scope),[],`schedule must only discover: ${scope}`);
+    assert.deepEqual(select('workflow_dispatch','verify',scope),id?[id]:[],`verify must select one matching resolver: ${scope}`);
+  }
 });
 test('missing evidence reports error and a newer pending run cannot be overwritten',async()=>{
   const posts=[];let statusReads=0;
@@ -195,7 +218,9 @@ test('real receipt and encrypted diagnostic pipeline retains only approved synth
     for(const dir of ['ci','source/.artifacts/verify/11111111-1111-1111-1111-111111111111','source/apps/reader/test-results','runtime'])mkdirSync(path.join(temp,dir),{recursive:true});
     for(const name of ['reader-verification-run.mjs','reader-verification.mjs','log-crypto.mjs'])copyFileSync(new URL(name,import.meta.url),path.join(temp,'ci',name));
     const keys=generateKeyPairSync('rsa',{modulusLength:2048});
-    writeFileSync(path.join(temp,'ci/build-logs-public.pem'),keys.publicKey.export({type:'spki',format:'pem'}));
+    writeFileSync(path.join(temp,'ci/reader-full-logs-public.pem'),keys.publicKey.export({type:'spki',format:'pem'}));
+    const legacy=generateKeyPairSync('rsa',{modulusLength:2048});
+    writeFileSync(path.join(temp,'ci/build-logs-public.pem'),legacy.publicKey.export({type:'spki',format:'pem'}));
     const report=path.join(temp,'source/.artifacts/verify/11111111-1111-1111-1111-111111111111/summary.json');
     writeFileSync(report,JSON.stringify(summary()));
     writeFileSync(path.join(temp,'runtime/reader-private-build.log'),'SYNTHETIC_PRIVATE_LOG');
@@ -205,11 +230,22 @@ test('real receipt and encrypted diagnostic pipeline retains only approved synth
     assert.equal(invoke('receipt').status,0);assert.equal(invoke('require').status,0);
     const sealed=invoke('seal');assert.equal(sealed.status,0,sealed.stderr);assert.doesNotMatch(sealed.stdout+sealed.stderr,/SYNTHETIC_PRIVATE_LOG|SYNTHETIC_TRACE|MUST_NOT_RETAIN/);
     assert.equal(existsSync(path.join(temp,'runtime/reader-private-build.log')),false);
-    const archive=decryptLog(JSON.parse(readFileSync(path.join(temp,'verification-output/diagnostics.enc.json'))),keys.privateKey);
+    const envelope=JSON.parse(readFileSync(path.join(temp,'verification-output/diagnostics.enc.json')));
+    assert.throws(()=>decryptLog(envelope,legacy.privateKey));
+    const archive=decryptLog(envelope,keys.privateKey);
     writeFileSync(path.join(temp,'diagnostics.tar.gz'),archive);
     const list=execFileSync('tar',['-tzf','diagnostics.tar.gz'],{cwd:temp,encoding:'utf8'});
     assert.match(list,/summary.json/);assert.match(list,/trace.zip/);assert.match(list,/reader-private-build.log/);assert.doesNotMatch(list,/credentials.json/);
     symlinkSync(path.join(temp,'source/credentials.json'),path.join(temp,'source/apps/reader/test-results/escape'));
     assert.equal(invoke('seal').status,1);
   } finally {rmSync(temp,{recursive:true,force:true});}
+});
+
+test('Reader full uses an independent retained RSA recipient',()=>{
+  const key=createPublicKey(readFileSync(new URL('./reader-full-logs-public.pem',import.meta.url)));
+  assert.equal(key.asymmetricKeyType,'rsa');assert(key.asymmetricKeyDetails.modulusLength>=3072);
+  const der=key.export({type:'spki',format:'der'});
+  assert.equal(createHash('sha256').update(der).digest('hex'),'60638e94630f09a4877cf18801870c75894d1da5d409b37983064fd8e0740655');
+  const legacy=createPublicKey(readFileSync(new URL('./build-logs-public.pem',import.meta.url))).export({type:'spki',format:'der'});
+  assert.notDeepEqual(der,legacy);
 });
