@@ -246,6 +246,12 @@ jobs:
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-zlib
 
+      - name: Test complete runtime preparation contracts
+        if: inputs.include_runtime
+        run: >-
+          node ci/private-step.mjs runtime-contracts source/apps/reader node --test
+          scripts/desktop-python-decoder.test.mjs scripts/desktop-runtime-preparation.test.mjs
+
       - name: Build Reader media tools on Unix
         if: inputs.include_runtime && runner.os != 'Windows'
         timeout-minutes: 25
