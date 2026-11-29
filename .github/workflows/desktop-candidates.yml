@@ -145,6 +145,12 @@ jobs:
           merge-multiple: true
           path: baseline
 
+      - name: Configure canonical Windows native checkout
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - name: Checkout private source read-only
         uses: actions/checkout@v4
         with:
@@ -263,6 +269,14 @@ jobs:
         run: >-
           node ci/private-step.mjs windows-compiler-privacy source/apps/reader node --test
           scripts/native-build-privacy.test.mjs
+
+      - name: Check pinned Windows ASR overlay before media compilation
+        if: inputs.include_runtime && runner.os == 'Windows'
+        run: >-
+          node ci/private-step.mjs asr-overlay-preflight source python3
+          native/qwen3-asr/compat/prepare.py
+          --source third_party/llama.cpp-upstream/tools/mtmd
+          --output "$RUNNER_TEMP/reader-asr-overlay-preflight"
 
       - name: Build Reader media tools on Unix
         if: inputs.include_runtime && runner.os != 'Windows'
@@ -690,6 +704,12 @@ jobs:
       - uses: ./.github/actions/privacy-tools
       - name: Test public privacy guard
         run: node --test scripts/privacy-publication.test.mjs
+      - name: Configure canonical Windows native checkout
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - name: Checkout private source read-only
         uses: actions/checkout@v4
         with:

@@ -172,3 +172,8 @@ It selects Release for real `try_compile`/`try_run` checks, matching the shipped
 configuration. Source path mappings and compiler checks remain enabled. A compiler-privacy
 preflight runs before the media/runtime producer; the focused Windows contracts lane uses the
 same configuration. Other target candidates can retain their own unchanged source/tooling receipts.
+
+Windows release jobs configure canonical LF Git checkout before reading private source and
+initializing pinned native submodules. This preserves byte-matched upstream overlay anchors;
+it does not rewrite the pinned Git objects or relax the clean-source check. The actual ASR
+overlay preparation now runs before media compilation so checkout drift fails early.
