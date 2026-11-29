@@ -1,13 +1,13 @@
 {
   "darwin-arm64": {
     "os": "macos-15",
-    "run_id": 45944594132,
-    "artifact_id": 15175113988,
+    "run_id": 46314855171,
+    "artifact_id": 15333495537,
     "artifact_name": "reader-darwin-arm64-candidate",
-    "archive_digest": "sha256:257b6cb720eed2342163423e7b4e409a9bc96b455383136f465391dc4b604eb2",
-    "source_ref": "80f695c4ac2c28b5059f77b9fe72d0201ace3060",
-    "workflow_ref": "b64010df61120bb30223a1af01c15e45299c9a38",
-    "version": "0.26.2",
+    "archive_digest": "sha256:cbb835227b8cd4c9621a9586df00eef786e275095e9f7d60a18fc3e8c762941e",
+    "source_ref": "cadda87438c34e950b94e1d88d3059fe0aef7bba",
+    "workflow_ref": "6bfc911e734020212e7c3ab61aea886e5a7902a2",
+    "version": "0.26.3",
     "profile": "core",
     "update_policy": "signed-stable-v1"
   },
