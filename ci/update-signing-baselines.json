@@ -1,13 +1,13 @@
 {
   "linux-x64": {
     "os": "ubuntu-22.04",
-    "run_id": 45944600160,
-    "artifact_id": 15174943932,
+    "run_id": 46314855171,
+    "artifact_id": 15333027647,
     "artifact_name": "reader-linux-x64-candidate",
-    "archive_digest": "sha256:7a2ef9bf5b0961d7989441fbe0477612003852627b5a2ec42504efa0f1d6c7f3",
-    "source_ref": "80f695c4ac2c28b5059f77b9fe72d0201ace3060",
-    "workflow_ref": "b64010df61120bb30223a1af01c15e45299c9a38",
-    "version": "0.26.2",
+    "archive_digest": "sha256:675eb9c661905f76c2675c0c6861be70e0564a6e65fa849895b2cc71ff663b6c",
+    "source_ref": "cadda87438c34e950b94e1d88d3059fe0aef7bba",
+    "workflow_ref": "6bfc911e734020212e7c3ab61aea886e5a7902a2",
+    "version": "0.26.3",
     "profile": "core",
     "update_policy": "project-authenticated-v1"
   },
