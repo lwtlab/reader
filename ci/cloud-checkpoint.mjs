@@ -196,7 +196,10 @@ import hashlib,os,stat,sys,zipfile
 before=os.lstat(sys.argv[1]);assert stat.S_ISREG(before.st_mode)
 fd=os.open(sys.argv[1],os.O_RDONLY|getattr(os,'O_NOFOLLOW',0))
 with os.fdopen(fd,'rb') as raw:
- opened=os.fstat(raw.fileno());assert (opened.st_dev,opened.st_ino)==(before.st_dev,before.st_ino)
+ # Windows path stat and descriptor stat can expose different timestamp precision.
+ # Compare identity across open, then metadata using the same descriptor API.
+ opened=os.fstat(raw.fileno());assert stat.S_ISREG(opened.st_mode)
+ assert (opened.st_dev,opened.st_ino)==(before.st_dev,before.st_ino)
  def digest():
   raw.seek(0);h=hashlib.sha256()
   while True:
@@ -210,7 +213,7 @@ with os.fdopen(fd,'rb') as raw:
   result=archive.read(entries[0])
  assert digest()==sys.argv[2]
  after=os.fstat(raw.fileno())
- assert (before.st_dev,before.st_ino,before.st_size,before.st_mtime_ns,before.st_ctime_ns)==(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns,after.st_ctime_ns)
+ assert (opened.st_dev,opened.st_ino,opened.st_size,opened.st_mtime_ns,opened.st_ctime_ns)==(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns,after.st_ctime_ns)
  sys.stdout.buffer.write(result)
 `, archive, artifact.digest], { timeout: 180_000, maxBuffer: 256 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
   const receipt = validateRetentionReceipt(JSON.parse(bytes), { requireCloud: true });
