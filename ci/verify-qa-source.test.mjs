@@ -30,7 +30,7 @@ function commit(root, message = 'Authored synthetic fixture') {
   git(root, 'commit', '-qm', message);
   return git(root, 'rev-parse', 'HEAD');
 }
-function fixture(t, { gitlink = false, inheritedAutoCrlf = false, volumeBody, portableBody, windowBody } = {}) {
+function fixture(t, { gitlink = false, inheritedAutoCrlf = false, volumeBody, portableBody, windowBody, storageControlsBody } = {}) {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'reader-independent-qa-fixture-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const source = path.join(directory, 'application source 中文');
@@ -41,6 +41,7 @@ function fixture(t, { gitlink = false, inheritedAutoCrlf = false, volumeBody, po
   put(source, allowedQaChangedPaths[1], "export const fixtureVolume = 'original';\n");
   put(source, allowedQaChangedPaths[2], `import { writeFileSync } from 'node:fs'; import path from 'node:path'; import test from 'node:test'; writeFileSync(path.join(process.cwd(),'volume-contract-call.json'),JSON.stringify({cwd:process.cwd(),entry:process.argv[1],args:process.argv.slice(2)})); test('original synthetic volume contract',()=>{});\n`);
   for (const name of volumeQaEntries) put(source, `apps/reader/scripts/${name}`, volumeBody || `import { fixtureVolume } from './desktop-storage-volume.mjs'; import { writeFileSync } from 'node:fs'; import path from 'node:path'; writeFileSync(path.join(process.cwd(),'volume-call.json'),JSON.stringify({cwd:process.cwd(),entry:process.argv[1],args:process.argv.slice(2),fixtureVolume}));\n`);
+  put(source, 'apps/reader/scripts/verify-desktop-storage-volume.mjs', storageControlsBody || `import { fixtureVolume } from './desktop-storage-volume.mjs'; import { writeFileSync } from 'node:fs'; import path from 'node:path'; writeFileSync(path.join(process.cwd(),'storage-controls-call.json'),JSON.stringify({cwd:process.cwd(),entry:process.argv[1],args:process.argv.slice(2),fixtureVolume}));\n`);
   put(source, `apps/reader/scripts/${portableQaEntry}`, portableBody || `import { writeFileSync } from 'node:fs'; import path from 'node:path'; writeFileSync(path.join(process.cwd(),'portable-call.json'),JSON.stringify({cwd:process.cwd(),entry:process.argv[1],args:process.argv.slice(2)}));\n`);
   put(source, allowedQaChangedPaths[4], "export const fixtureRenderer = 'original';\n");
   put(source, `apps/reader/scripts/${windowQaEntry}`, windowBody || `import { fixtureRenderer } from './smoke-desktop-renderer.mjs'; import { writeFileSync } from 'node:fs'; import path from 'node:path'; writeFileSync(path.join(process.cwd(),'window-call.json'),JSON.stringify({cwd:process.cwd(),entry:process.argv[1],args:process.argv.slice(2),fixtureRenderer}));\n`);
@@ -448,6 +449,57 @@ test('the fixed allowance cannot authorize new QA files or mode changes', (t) =>
   assert.throws(() => verifyQaSource(f.options), /mode|tracked modifications/);
 });
 
+function storageControlsCommand(f, independent = true, extra = []) {
+  const helper = fileURLToPath(new URL('./verify-qa-source.mjs', import.meta.url));
+  const args = [helper, 'run-storage-controls', '--source', f.source, '--source-ref', f.sourceRef];
+  if (independent) args.push('--qa-source', f.qaSource, '--qa-ref', f.options.qaRef);
+  execFileSync(process.execPath, [...args, ...extra], { cwd: f.directory, stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+for (const independent of [true, false]) {
+  test(`storage controls use the fixed ${independent ? 'selected QA helper' : 'default source'} entry with application cwd`, t => {
+    const f = fixture(t);
+    if (independent) {
+      put(f.qaSource, allowedQaChangedPaths[1], "export const fixtureVolume = 'reviewed';\n");
+      f.options.qaRef = commit(f.qaSource);
+    }
+    f.dependencies();
+    if (independent) linkQaDependencies(f.options);
+    storageControlsCommand(f, independent);
+    const proof = JSON.parse(readFileSync(path.join(f.source, 'apps/reader/storage-controls-call.json')));
+    assert.equal(proof.cwd, realpathSync.native(path.join(f.source, 'apps/reader')));
+    assert.equal(proof.entry, realpathSync.native(path.join(independent ? f.qaSource : f.source, 'apps/reader/scripts/verify-desktop-storage-volume.mjs')));
+    assert.deepEqual(proof.args, []);
+    assert.equal(proof.fixtureVolume, independent ? 'reviewed' : 'original');
+  });
+}
+
+test('storage controls reject entry, argument, candidate and output selection', t => {
+  const f = fixture(t); f.dependencies(); linkQaDependencies(f.options);
+  for (const extra of [
+    ['--entry', 'smoke-desktop-storage.mjs'], ['--candidate', f.source],
+    ['--vitest', process.execPath], ['--output', path.join(f.directory, 'output.json')], ['--', '--arbitrary'],
+  ]) assert.throws(() => storageControlsCommand(f, true, extra), /Only (packaged volume QA accepts an entry|packaged QA accepts a candidate|host contracts accept|provenance recording accepts)/);
+  assert.equal(existsSync(path.join(f.source, 'apps/reader/storage-controls-call.json')), false);
+});
+
+test('storage controls retain child failure and reject tracked mutations', t => {
+  for (const body of [
+    "throw new Error('Authored storage control failure');\n",
+    "import {writeFileSync} from 'node:fs';import path from 'node:path';writeFileSync(path.join(process.cwd(),'electron/main/runtime.ts'),'Authored forbidden mutation');\n",
+  ]) {
+    const f = fixture(t, { storageControlsBody: body }); f.dependencies(); linkQaDependencies(f.options);
+    assert.throws(() => storageControlsCommand(f), /Authored storage control failure|tracked modifications/);
+  }
+});
+
+test('storage controls cannot authorize changes to their fixed entry', t => {
+  const f = fixture(t); f.dependencies();
+  put(f.qaSource, 'apps/reader/scripts/verify-desktop-storage-volume.mjs', "throw Error('Forbidden replacement');\n");
+  f.options.qaRef = commit(f.qaSource);
+  assert.throws(() => storageControlsCommand(f), /outside the fixed reviewed QA allowance/);
+});
+
 function cleanupContractCommand(f, independent = true) {
   const helper = fileURLToPath(new URL('./verify-qa-source.mjs', import.meta.url));
   const args = [helper,'run-volume-contracts','--source',f.source,'--source-ref',f.sourceRef];
@@ -680,6 +732,33 @@ for (const [lineEnding, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
     assert.ok(workflow.includes("--maxWorkers=${{ matrix.id == 'darwin-x64' && 1 || 2 }}"));
     assert.ok(workflow.indexOf('Confirm host tests left both tracked source trees unchanged') < workflow.indexOf('Build unsigned candidates without publishing'));
     const qaWorkflow = readFileSync(new URL('../.github/workflows/desktop-recheck.yml', import.meta.url), 'utf8').replace(/\r?\n/gu, newline);
+    for (const [name, shell, phase, script, bounded] of [
+      ['Check native file read denial controls', 'bash', 'read-controls', 'verify-desktop-read-access.mjs', false],
+      ['Check native file read denial controls on Windows', 'pwsh', 'read-controls', 'verify-desktop-read-access.mjs', false],
+      ['Validate native storage volume controls', 'bash', 'storage-controls', 'verify-desktop-storage-volume.mjs', true],
+      ['Validate native storage volume controls on Windows', 'pwsh', 'storage-controls', 'verify-desktop-storage-volume.mjs', true],
+    ]) {
+      const marker = `      - name: ${name}${newline}`;
+      const step = qaWorkflow.split(marker)[1]?.split(`${newline}      - `)[0];
+      assert.ok(step, `Cloud QA must validate its own host: ${name}`);
+      assert.ok(qaWorkflow.indexOf('Verify unchanged compilation inputs and selected QA contracts') < qaWorkflow.indexOf(marker));
+      assert.ok(qaWorkflow.indexOf(marker) < qaWorkflow.indexOf('Execute complete native QA without compilation'));
+      assert.ok(step.includes(`shell: ${shell}`));
+      assert.ok(step.includes(`if: runner.os ${shell === 'pwsh' ? '==' : '!='} 'Windows'`));
+      assert.ok(step.includes("READER_CREDENTIAL_FREE_SOURCE: '1'"));
+      if (!bounded) assert.ok(step.includes(`node ci/private-step.mjs ${phase} source/apps/reader node scripts/${script}`));
+      assert.doesNotMatch(step, /continue-on-error|always\(\)/);
+      if (bounded) {
+        assert.ok(step.includes('timeout-minutes: 3'));
+        assert.ok(step.includes("READER_INSTALLER_TEST_DISPOSABLE: '1'"));
+        assert.ok(step.includes('node ci/private-step.mjs storage-controls source/apps/reader node ../../../ci/verify-qa-source.mjs run-storage-controls'));
+        assert.ok(step.includes('SOURCE_REF: ${{ steps.checkpoint.outputs.source }}'));
+        assert.ok(step.includes('QA_SOURCE_REF: ${{ steps.checkpoint.outputs.qa }}'));
+        for (const flag of ['--source', '--source-ref', '--qa-source', '--qa-ref']) assert.ok(step.includes(flag));
+        assert.doesNotMatch(step, /--entry|--candidate|--vitest|--output/);
+      }
+      if (shell === 'pwsh') assert.ok(step.includes('$env:PSModulePath = "$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\Modules"'));
+    }
     assert.ok(qaWorkflow.includes('/desktop-*.json'));
     assert.match(workflow, /READER_BUILD_SHA: \$\{\{ inputs.source_ref \}\}/);
     assert.ok(workflow.indexOf('Test reviewed owned-volume cleanup contracts') < workflow.indexOf('Build unsigned candidates without publishing'));

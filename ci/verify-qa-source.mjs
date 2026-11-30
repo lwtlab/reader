@@ -158,6 +158,11 @@ export function runVolumeContracts(options) {
   runFixedQa(options, 'desktop-profile-storage-probe.test.mjs', { before: ['--test'], after: [] });
 }
 
+/** Keep the fixed host probe unchanged while resolving its reviewed volume helper. */
+export function runStorageControls(options) {
+  runFixedQa(options, 'verify-desktop-storage-volume.mjs', { before: [], after: [] });
+}
+
 function applicationCandidate(locations, selected) {
   assert.ok(selected && path.isAbsolute(selected), 'Volume QA requires an absolute application candidate directory');
   const base = path.join(locations.sourceReader, 'release', 'core');
@@ -233,7 +238,7 @@ export function recordQaSource(options, output) {
 
 function main() {
   const [action, ...raw] = process.argv.slice(2);
-  assert.ok(['verify', 'link', 'check-clean', 'run-host-contracts', 'run-volume-contracts', 'run-volume-qa', 'run-portable-qa', 'run-window-qa', 'record'].includes(action), 'Unknown QA source verification operation');
+  assert.ok(['verify', 'link', 'check-clean', 'run-host-contracts', 'run-volume-contracts', 'run-storage-controls', 'run-volume-qa', 'run-portable-qa', 'run-window-qa', 'record'].includes(action), 'Unknown QA source verification operation');
   const separator = raw.indexOf('--');
   const flags = separator < 0 ? raw : raw.slice(0, separator);
   const args = separator < 0 ? [] : raw.slice(separator + 1);
@@ -251,6 +256,7 @@ function main() {
   if (action === 'link') linkQaDependencies(options);
   else if (action === 'run-host-contracts') runHostContracts(options, values.vitest, args);
   else if (action === 'run-volume-contracts') runVolumeContracts(options);
+  else if (action === 'run-storage-controls') runStorageControls(options);
   else if (action === 'run-volume-qa') runVolumeQa(options, values.entry, values.candidate);
   else if (action === 'run-portable-qa') runPortableQa(options, values.candidate);
   else if (action === 'run-window-qa') runWindowQa(options, values.candidate);
