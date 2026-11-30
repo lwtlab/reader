@@ -27,7 +27,7 @@ on:
         required: false
         default: full
         type: choice
-        options: [full, llama-cpu, sync-journey, large-library, playback-soak, reliability-discovery, public-integration, release-privacy, checks-discovery, shadow-plan, catalog-cpu, change-example, selected-source, selected-pr, native-tts, native-auth-probe, native-toolchain-probe]
+        options: [full, llama-cpu, sync-journey, large-library, playback-soak, reliability-discovery, public-integration, release-privacy, source-secrets, checks-discovery, shadow-plan, catalog-cpu, change-example, selected-source, selected-pr, native-tts, native-auth-probe, native-toolchain-probe]
       selection_base:
         description: Exact current private base SHA (selected-pr only)
         required: false
@@ -454,7 +454,7 @@ jobs:
         run: node ci/reader-reliability-control.mjs poll
 
   resolve-checks:
-    if: github.event_name == 'workflow_dispatch' && inputs.operation != 'poll' && contains(fromJSON('["public-integration","release-privacy"]'), inputs.scope)
+    if: github.event_name == 'workflow_dispatch' && inputs.operation != 'poll' && contains(fromJSON('["public-integration","release-privacy","source-secrets"]'), inputs.scope)
     name: Resolve immutable independent-check input
     runs-on: ubuntu-24.04
     environment: reader-verification

@@ -7,8 +7,8 @@ import {binding,positive,BUILD_REPOSITORY,SOURCE_REPOSITORY,WORKFLOW} from './re
 import {profiles,fingerprint} from './reader-reliability-verification.mjs';
 import {discoveryInput,latest,pending,reportReliability} from './reader-reliability-control.mjs';
 
-export const CHECKS_REF='ci/reader-checks-20261118';
-export const CHECKS_PROFILES=Object.freeze(['public-integration','release-privacy']);
+export const CHECKS_REF='ci/reader-checks-20261130';
+export const CHECKS_PROFILES=Object.freeze(['public-integration','release-privacy','source-secrets']);
 const source=p=>`repos/${SOURCE_REPOSITORY}/${p}`,pub=p=>`repos/${BUILD_REPOSITORY}/${p}`;
 const trusted=['OWNER','MEMBER','COLLABORATOR'];
 export function checkProfile(p){assert(CHECKS_PROFILES.includes(p),'Unknown independent check');return p;}
@@ -26,7 +26,7 @@ export async function pollChecks(api,workflow,{enabled=false}={}){
     let value;
     try{value=await resolveInput(discoveryInput(api,candidate),{...candidate,workflow});}
     catch(error){if(['MERGE_NOT_READY','RELIABILITY_INPUT_INELIGIBLE'].includes(error.code))continue;throw error;}
-    // Both checks are mandatory for every supported source. Missing commands fail
+    // All checks are mandatory for every supported source. Missing commands fail
     // in the executor; path metadata or missing files cannot silently waive them.
     for(const profile of CHECKS_PROFILES){
       const status=await latest(api,value,profile),id=fingerprint(value,profile);

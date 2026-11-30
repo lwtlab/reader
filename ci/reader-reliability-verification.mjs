@@ -11,6 +11,10 @@ export const profiles=Object.freeze({
     {id:'privacy-source-parity',cwd:'.',command:['node','scripts/sync-release-privacy.mjs','--check']},
     {id:'public-delivery-checks',cwd:'.',command:['bash','scripts/reader-public.sh','check']},
   ]},
+  'source-secrets':{context:'reader-public/source-secrets',job:CHECKS_JOB,timeout:20,tasks:[
+    {id:'source-secret-negative-controls',cwd:'.',command:['node','--test','scripts/security/source-secrets.test.mjs']},
+    {id:'source-secret-scan',cwd:'.',command:['node','scripts/check-source-secrets.mjs']},
+  ]},
   'release-privacy':{context:'reader-public/release-privacy',job:CHECKS_JOB,timeout:25,tasks:[
     {id:'privacy-negative-controls',cwd:'.',command:['node','--test','scripts/release/privacy.test.mjs']},
     {id:'extension-privacy',cwd:'.',command:['node','scripts/release-privacy.mjs','apps/reader/extension']},

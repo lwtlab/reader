@@ -102,6 +102,8 @@ Local regression checks also require `PRIVACY_TEST_TOOLS` to point to a director
 
 Incomplete scans fail. The publisher checks staged asset hashes, notes and metadata before draft upload. Scanner rules, policy and synthetic regressions are exported from private source by `scripts/sync-release-privacy.mjs`; its check prevents drift. A clean pattern scan is not consent to distribute prose, screenshots, audio or user evidence; review attachments separately.
 
+Independent private-source gates are documented in [Reader checks](ci/reader-checks.md). They cover public delivery integration, final-privacy regressions, and the original whole-core source credential scan with its rejection controls. Each has its own source-bound commit status; these checks are separate from Full33 and final installer audits. Their bounded receipts and encrypted diagnostics retain seven days. Private duplicates remain available only through the documented explicit fallback after public execution is qualified.
+
 Private checkout and raw build logs are not public artifacts. Detailed diagnostics are encrypted using `ci/build-logs-public.pem` and retained for three days; the matching private key stays with the maintainer. Candidate artifacts retain their original expiry. Local decryption:
 
 ```sh
