@@ -5,7 +5,42 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ATOMIC_PROBE, DIAGNOSTIC_SOURCE, diagnosticPlan, executeDiagnosticCases, fixedApproval, placeDiagnosticCandidate } from './storage-control-diagnostic.mjs';
+import { ATOMIC_PROBE, DIAGNOSTIC_SOURCE, applyDiagnosticEnvironment, diagnosticEnvironment, diagnosticPlan, executeDiagnosticCases, fixedApproval, placeDiagnosticCandidate } from './storage-control-diagnostic.mjs';
+
+for (const spelling of ['SYSTEMROOT', 'SystemRoot', 'systemroot']) {
+  test(`actual diagnostic environment caller normalizes ${spelling} after credential and channel removal`, () => {
+    const input = { [spelling]: 'C:/Authored Windows', runner_temp: 'C:/Authored Temp',
+      PSMODULEPATH: 'AUTHORED_STALE_MODULE_PATH', github_token: 'AUTHORED_SYNTHETIC_TOKEN',
+      READER_CHECKPOINT_PRIVATE_KEY: 'AUTHORED_SYNTHETIC_KEY', GITHUB_OUTPUT: 'C:/authored-output-channel',
+      ordinaryValue: 'retained' };
+    const env = diagnosticEnvironment(input);
+    assert.equal(env.SystemRoot, 'C:/Authored Windows'); assert.equal(env.RUNNER_TEMP, 'C:/Authored Temp');
+    assert.equal(env.PSModulePath, path.join(env.SystemRoot, 'System32/WindowsPowerShell/v1.0/Modules'));
+    assert.equal(env.READER_INSTALLER_TEST_DISPOSABLE, '1'); assert.equal(env.ordinaryValue, 'retained');
+    assert.equal(Object.keys(env).some(key => /token|private_key|github_output/i.test(key)), false);
+    for (const name of ['SystemRoot', 'RUNNER_TEMP', 'PSModulePath']) assert.equal(Object.keys(env).filter(key => key.toLowerCase() === name.toLowerCase()).length, 1);
+    assert.equal(path.join(env.SystemRoot, 'System32/whoami.exe').includes('whoami.exe'), true);
+    assert.equal(input.PSMODULEPATH, 'AUTHORED_STALE_MODULE_PATH');
+    const applied = applyDiagnosticEnvironment(input);
+    assert.deepEqual(input, applied);
+    assert.equal(input.SystemRoot, 'C:/Authored Windows'); assert.equal(input.RUNNER_TEMP, 'C:/Authored Temp');
+    assert.equal(input.PSModulePath, env.PSModulePath);
+    assert.equal(Object.keys(input).some(key => /token|private_key|github_output/i.test(key)), false);
+  });
+}
+test('diagnostic environment refuses missing or conflicting Windows directory values', () => {
+  assert.throws(() => diagnosticEnvironment({ RUNNER_TEMP: 'C:/authored' }), /diagnostic SystemRoot/);
+  assert.throws(() => diagnosticEnvironment({ SYSTEMROOT: 'C:/one', SystemRoot: 'C:/two', RUNNER_TEMP: 'C:/authored' }), /ambiguous diagnostic SystemRoot/);
+});
+test('Windows native process.env spelling survives the exact diagnostic caller and child environment', { skip: process.platform !== 'win32' }, () => {
+  const env = diagnosticEnvironment(process.env);
+  assert.equal(env.SystemRoot, process.env.SystemRoot); assert.equal(env.RUNNER_TEMP, process.env.RUNNER_TEMP);
+  const childEnv = { ...env }; delete childEnv.SystemRoot; childEnv.SYSTEMROOT = env.SystemRoot;
+  const code = `const {applyDiagnosticEnvironment}=await import(${JSON.stringify(new URL('./storage-control-diagnostic.mjs', import.meta.url).href)});applyDiagnosticEnvironment();console.log(JSON.stringify({root:process.env.SystemRoot,temp:process.env.RUNNER_TEMP,modules:process.env.PSModulePath}))`;
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env: childEnv });
+  assert.equal(child.status, 0, child.stderr);
+  assert.deepEqual(JSON.parse(child.stdout), { root: env.SystemRoot, temp: env.RUNNER_TEMP, modules: env.PSModulePath });
+});
 
 test('fixed original source and exact original qualified artifact cannot be replaced', () => {
   const value = fixedApproval();
