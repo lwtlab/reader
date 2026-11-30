@@ -8,6 +8,7 @@ export const TARGETS = Object.freeze(['darwin-arm64', 'darwin-x64', 'win32-x64',
 const SHA = /^[a-f0-9]{40}$/;
 const REPOSITORY = 'lwtlab/reader';
 const WORKFLOW = '.github/workflows/desktop-candidates.yml';
+const CLOUD_WORKFLOW = '.github/workflows/desktop-recheck.yml';
 const BUILD = 'Build unsigned candidates without publishing';
 const AUDIT = 'Audit final candidate files before upload';
 const UPLOAD = 'Upload privacy-checked candidate artifacts only';
@@ -76,8 +77,11 @@ function validateJob(job, run) {
 function artifactsFor(target, run, jobs, artifacts, now) {
   const names = new Map([
     [`reader-${target}-candidate`, 'qualified-candidate'],
+    [`reader-${target}-candidate-${run.run_attempt}`, 'qualified-candidate'],
     [`reader-${target}-encrypted-log`, 'encrypted-diagnostics'],
     [`reader-${target}-unqualified-checkpoint`, 'encrypted-unqualified'],
+    [`reader-${target}-unqualified-checkpoint-${run.run_attempt}`, 'encrypted-unqualified'],
+    [`reader-${target}-recheck-log-${run.run_attempt}`, 'encrypted-diagnostics'],
   ]);
   return artifacts.filter(item => names.has(item.name)).map(item => {
     assert(positive(item.id) && item.workflow_run?.id === run.id && item.workflow_run?.head_sha === run.head_sha,
@@ -88,7 +92,7 @@ function artifactsFor(target, run, jobs, artifacts, now) {
     assert(created !== null && expires !== null && expires > created, 'Artifact retention metadata unavailable');
     // Actions' run-wide artifact API has no attempt field. Creation in this exact
     // attempt's job interval is necessary, but is not proof of the artifact bytes.
-    const producer = jobs.find(job => job.name === target);
+    const producer = jobs.find(job => job.name === target || job.name === `compile-${target}`);
     const start = date(producer?.started_at), end = date(producer?.completed_at);
     const attemptBound = start !== null && end !== null && created >= start && created <= end;
     return { id: item.id, kind: names.get(item.name), sha256: item.digest.slice(7), bytes: item.size_in_bytes,
@@ -104,7 +108,7 @@ export function releaseStatus(snapshot, { now = Date.now() } = {}) {
   assert(positive(run?.id) && positive(run.run_attempt) && SHA.test(run.head_sha), 'Invalid run identity');
   assert(run.repository?.full_name === REPOSITORY && run.head_repository?.full_name === REPOSITORY,
     'Unexpected repository');
-  assert(run.path === WORKFLOW && run.event === 'workflow_dispatch', 'Unexpected producer workflow');
+  assert([WORKFLOW, CLOUD_WORKFLOW].includes(run.path) && (run.event === 'workflow_dispatch' || (run.path === CLOUD_WORKFLOW && run.event === 'workflow_run')), 'Unexpected producer workflow');
   assert(Array.isArray(jobPage?.jobs) && jobPage.total_count === jobPage.jobs.length && jobPage.total_count <= 400,
     'Incomplete or oversized job collection');
   assert(Array.isArray(artifactPage?.artifacts) && artifactPage.total_count === artifactPage.artifacts.length
@@ -119,25 +123,31 @@ export function releaseStatus(snapshot, { now = Date.now() } = {}) {
     assert(SHA.test(binding.applicationSourceRef) && SHA.test(binding.qaSourceRef));
     source = { application: binding.applicationSourceRef, qa: binding.qaSourceRef, binding: 'CALLER_DECLARED' };
   }
+  const phase = run.path === CLOUD_WORKFLOW ? 'cloud-qa' : jobPage.jobs.some(j => j.name.startsWith('compile-')) ? 'compilation' : 'legacy-combined';
   const targets = TARGETS.map(target => {
-    const matches = jobPage.jobs.filter(job => job.name === target);
+    const matches = jobPage.jobs.filter(job => job.name === (phase === 'compilation' ? `compile-${target}` : target));
     assert(matches.length <= 1, 'Ambiguous platform jobs');
     const job = matches[0], steps = job?.steps ?? [];
     const stages = {
       compilation: stage(steps, [BUILD]),
-      qa: stage(steps, qaNames(target)),
+      qa: stage(steps, phase === 'cloud-qa' ? ['Verify checkpoint identity and encrypted archive', 'Restore encrypted checkpoint without retaining its key', 'Execute complete native QA without compilation'] : qaNames(target)),
       upgrade: stage(steps, [target === 'linux-x64'
         ? 'Verify actual Linux installer version upgrade' : 'Verify actual installer version upgrade']),
       privacy: stage(steps, [AUDIT]),
       upload: stage(steps, [UPLOAD]),
       unqualifiedRetention: stage(steps, [SEAL, RETAIN]),
     };
-    const gates = ['compilation', 'qa', 'privacy', 'upload'];
+    const gates = phase === 'compilation' ? ['compilation', 'unqualifiedRetention'] : phase === 'cloud-qa' ? ['qa', 'privacy', 'upload'] : ['compilation', 'qa', 'privacy', 'upload'];
     const build = steps.find(step => step.name === BUILD), audit = steps.find(step => step.name === AUDIT),
       upload = steps.find(step => step.name === UPLOAD);
-    const ordered = build && audit && upload && build.number < audit.number && audit.number < upload.number
+    const legacyOrdered = build && audit && upload && build.number < audit.number && audit.number < upload.number
       && qaNames(target).every(name => { const step = steps.find(item => item.name === name);
         return step && step.number > build.number && step.number < audit.number; });
+    const execute = steps.find(s => s.name === 'Execute complete native QA without compilation');
+    const seal = steps.find(s => s.name === SEAL), retain = steps.find(s => s.name === RETAIN);
+    const ordered = phase === 'legacy-combined' ? legacyOrdered : phase === 'compilation'
+      ? build && seal && retain && build.number < seal.number && seal.number < retain.number
+      : execute && audit && upload && execute.number < audit.number && audit.number < upload.number;
     const jobStatus = stepState(job);
     let status = jobStatus;
     if (status === 'PASS' && (!ordered || !gates.every(key => stages[key].status === 'PASS')
@@ -154,7 +164,7 @@ export function releaseStatus(snapshot, { now = Date.now() } = {}) {
   });
   const workflowStatus = stepState(run);
   return { schemaVersion: 1, kind: 'reader-desktop-release-status',
-    repository: REPOSITORY, workflow: WORKFLOW, workflowOrigin: run.head_branch === 'main' ? 'MAIN' : 'NON_MAIN', workflowSha: run.head_sha, run: run.id, attempt: run.run_attempt,
+    repository: REPOSITORY, workflow: run.path, phase, workflowOrigin: run.head_branch === 'main' ? 'MAIN' : 'NON_MAIN', workflowSha: run.head_sha, run: run.id, attempt: run.run_attempt,
     workflowStatus, source, targets,
     qualification: 'METADATA_ONLY',
     boundaries: { platformSigning: 'NOT_ASSESSED', actualUpdate: 'NOT_ASSESSED', payloadBytes: 'NOT_VERIFIED' } };

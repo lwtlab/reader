@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { verifyQaSource, linkQaDependencies } from './verify-qa-source.mjs';
+import { verifyQaSource, linkQaDependencies, verifyQaDependencies } from './verify-qa-source.mjs';
+import { sourceProcessEnvironment } from './source-process-env.mjs';
+export { sourceProcessEnvironment as nativeQaEnvironment } from './source-process-env.mjs';
 
 const targets = JSON.parse(readFileSync(new URL('./targets.json', import.meta.url)));
 const ci = fileURLToPath(new URL('.', import.meta.url));
@@ -105,7 +107,7 @@ async function executePrivate(step, reader, log, env) {
   const command = process.platform === 'win32' && step.command === 'bash'
     ? path.join(process.env.ProgramFiles, 'Git/bin/bash.exe') : step.command;
   log.write(`\n--- ${step.id} ---\n`);
-  const child = spawn(command, step.args, { cwd: reader, env: { ...env, ...step.env },
+  const child = spawn(command, step.args, { cwd: reader, env: { ...sourceProcessEnvironment(env), ...step.env },
     detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
   let bytes = 0;
   for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => {
@@ -128,11 +130,16 @@ async function executePrivate(step, reader, log, env) {
 async function main() {
   const { values } = parseArgs({ options: { source: { type: 'string' }, 'qa-source': { type: 'string' },
     'qa-ref': { type: 'string' }, expected: { type: 'string' }, output: { type: 'string' },
-    baseline: { type: 'string' }, 'baseline-archive': { type: 'string' }, 'baseline-rebuild': { type: 'boolean', default: false } } });
+    baseline: { type: 'string' }, 'baseline-archive': { type: 'string' }, 'baseline-config': { type: 'string' },
+    'defer-privacy': { type: 'boolean', default: false }, 'baseline-rebuild': { type: 'boolean', default: false } } });
   assert.ok(values.source && values.expected && values.output, 'Use --source --expected --output [--qa-source --qa-ref] [--baseline | --baseline-rebuild]');
   const source = realpathSync.native(path.resolve(values.source));
   const expected = JSON.parse(readFileSync(values.expected));
   const { binding } = expected;
+  if (values['defer-privacy'] || values['baseline-config']) {
+    assert.equal(process.env.READER_CLOUD_RECHECK, '1'); assert.equal(process.env.GITHUB_ACTIONS, 'true');
+  }
+  if (Object.hasOwn(binding, 'verifyUpgrade')) assert.equal(!values['baseline-rebuild'], binding.verifyUpgrade, 'Checkpoint upgrade policy cannot be downgraded');
   assert.equal(Boolean(values.baseline), !values['baseline-rebuild'], 'Select a verified upgrade baseline or explicit baseline rebuild');
   assert.equal(Boolean(values['baseline-archive']), !values['baseline-rebuild'], 'Upgrade QA requires the original approved ZIP');
   const options = { source, sourceRef: binding.sourceRef, qaSource: values['qa-source'] && realpathSync.native(path.resolve(values['qa-source'])), qaRef: values['qa-ref'] };
@@ -148,17 +155,22 @@ async function main() {
   const { verifyRestoredCandidate } = await import('./retain-candidate.mjs');
   await verifyRestoredCandidate(candidate, expected);
   const reader = path.join(source, 'apps/reader');
-  const module = await import(pathToFileURL(path.join(reader, 'scripts/desktop-installer-target.mjs')));
-  module.requireDisposableHost(process.platform);
-  module.verifiedInstallerArtifacts(candidate, t.platform, t.arch);
   if (!values['baseline-rebuild']) {
-    const approved = JSON.parse(readFileSync(new URL('./upgrade-baselines.json', import.meta.url)));
+    const approved = JSON.parse(readFileSync(values['baseline-config'] || new URL('./upgrade-baselines.json', import.meta.url)));
     const { verifyCandidateOnline } = await import('./verify-portable-baseline.mjs');
     await verifyCandidateOnline(t.id, approved);
     const { verifyRecheckBaseline } = await import('./verify-recheck-baseline.mjs');
     await verifyRecheckBaseline(values['baseline-archive'], values.baseline, approved[t.id]);
   }
-  linkQaDependencies(options);
+  // Online baseline checks are complete. Clear credentials before importing any
+  // application module: its installer adapter also spawns native processes.
+  const safeEnvironment = sourceProcessEnvironment(process.env);
+  for (const name of Object.keys(process.env)) if (!Object.hasOwn(safeEnvironment, name)) delete process.env[name];
+  const module = await import(pathToFileURL(path.join(reader, 'scripts/desktop-installer-target.mjs')));
+  module.requireDisposableHost(process.platform);
+  module.verifiedInstallerArtifacts(candidate, t.platform, t.arch);
+  if (values['defer-privacy']) verifyQaDependencies(options);
+  else linkQaDependencies(options);
   const output = path.resolve(values.output);
   mkdirSync(output, { mode: 0o700 });
   const log = createWriteStream(path.join(output, 'private-qa.log'), { flags: 'wx', mode: 0o600 });
@@ -167,7 +179,8 @@ async function main() {
     changedQaPaths: verifiedSource.changedPaths,
     verifyUpgrade: !values['baseline-rebuild'], status: 'FAIL', tasks: [] };
   const save = tasks => { result.tasks = tasks; writeFileSync(path.join(output, 'result.json'), JSON.stringify(result, null, 2), { mode: 0o600 }); };
-  const plan = recheckPlan(t.id, { ...options, verifyUpgrade: result.verifyUpgrade, baseline: values.baseline && realpathSync.native(values.baseline) });
+  const plan = recheckPlan(t.id, { ...options, verifyUpgrade: result.verifyUpgrade, baseline: values.baseline && realpathSync.native(values.baseline) })
+    .filter(step => !values['defer-privacy'] || step.id !== 'privacy');
   result.tasks = [{ id: 'materialize', status: 'RUNNING', durationMs: null },
     ...plan.map(({ id }) => ({ id, status: 'NOT_RUN', durationMs: null }))];
   save(result.tasks);
@@ -186,6 +199,11 @@ async function main() {
     result.tasks = [materializeTask, ...executed.tasks];
     module.verifiedInstallerArtifacts(candidate, t.platform, t.arch);
     await verifyRestoredCandidate(candidate, expected);
+    if (values['defer-privacy'] && result.status === 'PASS') {
+      result.phase = 'PRE_PRIVACY_COMPLETE';
+      result.execution = { repository: process.env.GITHUB_REPOSITORY, workflowSha: process.env.GITHUB_SHA,
+        run: Number(process.env.GITHUB_RUN_ID), attempt: Number(process.env.GITHUB_RUN_ATTEMPT) };
+    }
   } catch (error) {
     result.status = 'FAIL';
     if (!materialized) result.tasks[0] = { id: 'materialize', status: 'FAIL', durationMs: Date.now() - materializeStarted };

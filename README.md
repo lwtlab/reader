@@ -29,12 +29,18 @@ Native candidates verify frozen source-input and original-notice bytes immediate
 checkout, before installing native tools or Reader dependencies; this early integrity check does not
 replace full dependency/notice coverage checks or make a redistribution decision.
 
-After compilation, the producer saves a three-day encrypted `UNQUALIFIED` checkpoint
-before native QA. Maintainers can [recover and recheck the exact installers](ci/desktop-recheck.md)
-on a controlled native host without recompiling or adding a CI decryption key.
-This local diagnostic path does not qualify a failed producer for signing or publication.
-[Exact-attempt stage summaries](ci/release-status.md) distinguish compilation, QA,
-privacy/upload and recoverable encrypted material, and record their measured durations.
+Compilation now stops at a three-day dual-recipient encrypted `UNQUALIFIED`
+checkpoint. The separate [cloud QA/recovery workflow](ci/desktop-recheck.md)
+automatically restores it on native hosts and produces a new exact-attempt
+qualified candidate only after all original native, upgrade and final privacy gates.
+Reviewed QA-only corrections can retry the checkpoint without recompiling.
+Existing diagnostic private keys stay local; a dedicated checkpoint key is scoped
+to the main-only `desktop-checkpoints` environment. No qualification publishes or
+signs applications or changes production feeds.
+[Terminal stage summaries](ci/release-status.md) distinguish compilation from QA,
+failed original runs from successful new qualifications, and metadata from byte evidence.
+[Fixed Go/npm tools](ci/privacy-tools-cache.md) and [cargo-audit](ci/cargo-audit-cache.md)
+reuse only public tool caches with fresh verified installation.
 
 The native candidate lane optionally accepts a separate immutable `qa_source_ref` for reviewed
 host-test, owned-volume, Windows portable and renderer QA corrections. Both revision inputs use full lowercase 40-character
@@ -70,13 +76,15 @@ The explicit dependency directory link (Windows junction) reuses the application
 there is no second install, file overlay or change to the compilation source.
 Both tracked trees are rechecked after execution. Final candidates include `desktop-qa-source.json`
 with separate application/QA SHAs, the fixed `allowedChangedPaths` array and actual `changedPaths`.
-Compatibility fields identify only whether the original AppImage host test differs. The final privacy
+Imported candidate QA receipts remain unchanged; `desktop-requalification.json` separately records the current cloud QA and immutable checkpoint closure. Compatibility fields in the older receipt identify only whether the original AppImage host test differs. The final privacy
 gate scans the receipt before upload. Other contracts, compilation, packaging and native acceptance
 continue to use the application checkout and its original source SHA.
 
 | Lane | Scope | Signing and provenance |
 | --- | --- | --- |
-| `desktop-candidates.yml` on main | Four native core targets, one immutable private source SHA, synthetic QA; unsigned engineering packages | No Release; seven-day retention. `verify_upgrade=true` requires reviewed, available immutable [upgrade baselines](ci/upgrade-baselines.json) and a strictly increasing version. Explicit `verify_upgrade=false` is limited to deliberate baseline rebuilding and supplies no cross-version acceptance; the historical 0.26.0 replacement used that exception. Native installer replacement and the separate actual SDK auto-update lane certify different operations. |
+| `desktop-candidates.yml` on main | Four native core compilation targets, one immutable private source SHA; encrypted UNQUALIFIED checkpoints | No Release; three-day encrypted retention. `verify_upgrade=true` requires reviewed, available immutable [upgrade baselines](ci/upgrade-baselines.json) and a strictly increasing version. Explicit `verify_upgrade=false` is limited to deliberate baseline rebuilding and supplies no cross-version acceptance; the historical 0.26.0 replacement used that exception. Native installer replacement and the separate actual SDK auto-update lane certify different operations. |
+| Separate `desktop-recheck.yml` on main | Automatic native QA after compilation/import, or explicit retry without compilation | Main-only checkpoint environment; same native/upgrade/privacy conditions, new seven-day qualified artifact bound to exact run/attempt. Old failures and raw checkpoints are never accepted as qualified producers. |
+| Manual `desktop-checkpoint-import.yml` | Import only frozen reviewed qualified packages for migration/recheck | No compilation, signing, release replacement or production approval change; original application/QA identities preserved separately from planned recheck QA. |
 | Separate `macos-signed-candidates.yml` | Signs/notarizes approved Mac binaries; does not compile | [Signing tuples](ci/macos-signing-baselines.json) identify exact successful platform jobs, main workflow origins, artifact IDs/digests and source. They must be reviewed into main before dispatch. Existing provenance, expiry, credentials cleanup, native QA and final-byte checks remain mandatory. |
 | Separate `authenticate-desktop-updates.yml` | Authenticates exact final update metadata with a project-owned key; does not compile or code-sign applications | [Final update tuples](ci/update-signing-baselines.json) must pin reviewed final native outputs before dispatch. This is separate from platform code signing, uses the protected `desktop-updates` environment, and does not publish the production feed. |
 | Separate `desktop-auto-update-acceptance.yml` | Runs actual native upgrades between two authenticated versions; does not build, sign or publish | [Upgrade pairs](ci/auto-update-baselines.json) pin each producer, digest, source and version plus an independent immutable QA runner. Empty approvals fail closed. Each native host preserves system signature checks where applicable, uses synthetic data, and uploads only the privacy-checked upgrade receipt and encrypted diagnostics. |
@@ -186,3 +194,14 @@ Windows release jobs configure canonical LF Git checkout before reading private 
 initializing pinned native submodules. This preserves byte-matched upstream overlay anchors;
 it does not rewrite the pinned Git objects or relax the clean-source check. The actual ASR
 overlay preparation now runs before media compilation so checkout drift fails early.
+
+## Bounded release uploads
+
+Version publication and stable promotion accept `--upload-concurrency 1..4`
+(default 2). Scans and private staging finish before uploads; feed/channel updates
+remain last. A failure stops new work, waits for in-flight writes and records
+UPLOADED/UNCONFIRMED/NOT_RUN/REUSED states without retrying writes. Resume verifies
+remote size/digest and keeps same-version bytes immutable. Versioned draft recovery
+can pin the original `--delivery-sha` while separately recording the current
+`publisherToolSha`; a tool fix does not relabel the delivery manifest. The bound is
+per invocation: callers sharing one connection must budget the total across processes.

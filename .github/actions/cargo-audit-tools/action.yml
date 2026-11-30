@@ -1,0 +1,30 @@
+name: Install fixed public cargo-audit tool
+description: Cache only the fixed audit tool public dependencies and objects, with a fresh verified installation
+runs:
+  using: composite
+  steps:
+    - id: audit-paths
+      shell: bash
+      run: node ci/cargo-audit-cache.mjs paths
+    - id: audit-cache
+      uses: actions/cache/restore@v4
+      continue-on-error: true
+      with:
+        path: |
+          ${{ steps.audit-paths.outputs.cache_root }}/cargo-home/registry
+          ${{ steps.audit-paths.outputs.cache_root }}/cargo-home/git
+          ${{ steps.audit-paths.outputs.cache_root }}/target
+        key: ${{ steps.audit-paths.outputs.key }}
+        enableCrossOsArchive: false
+    - name: Build and verify the locked public audit tool
+      shell: bash
+      run: node ci/cargo-audit-cache.mjs install
+    - uses: actions/cache/save@v4
+      continue-on-error: true
+      if: steps.audit-cache.outputs.cache-hit != 'true'
+      with:
+        path: |
+          ${{ steps.audit-paths.outputs.cache_root }}/cargo-home/registry
+          ${{ steps.audit-paths.outputs.cache_root }}/cargo-home/git
+          ${{ steps.audit-paths.outputs.cache_root }}/target
+        key: ${{ steps.audit-paths.outputs.key }}

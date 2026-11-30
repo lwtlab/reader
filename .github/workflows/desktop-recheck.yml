@@ -1,0 +1,233 @@
+name: Desktop candidate cloud QA
+run-name: Desktop cloud QA ${{ inputs.target || 'automatic' }}
+on:
+  workflow_run:
+    workflows: [Desktop candidate compilation, Import qualified desktop checkpoints]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      checkpoint_run:
+        description: Original immutable compilation/import run; no application rebuild
+        required: true
+        type: string
+      checkpoint_attempt:
+        description: Exact original attempt (empty selects its current attempt)
+        required: false
+        default: ''
+        type: string
+      target:
+        description: Recheck target
+        required: true
+        default: all
+        type: choice
+        options: [all, darwin-arm64, darwin-x64, win32-x64, linux-x64]
+      qa_source_ref:
+        description: Optional full private SHA; only the existing five reviewed QA files may differ
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  targets:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      count: ${{ steps.select.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # workflow_run SHA is the trusted default branch, not the observed source.
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - id: select
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CHECKPOINT_RUN: ${{ github.event.workflow_run.id || inputs.checkpoint_run }}
+          CHECKPOINT_ATTEMPT: ${{ github.event.workflow_run.run_attempt || inputs.checkpoint_attempt }}
+          TARGET: ${{ inputs.target || 'all' }}
+        run: |
+          args=()
+          if [[ -n "$CHECKPOINT_ATTEMPT" ]]; then args+=(--attempt "$CHECKPOINT_ATTEMPT"); fi
+          node ci/cloud-checkpoint.mjs select --run "$CHECKPOINT_RUN" --target "$TARGET" "${args[@]}"
+  qa:
+    needs: targets
+    if: needs.targets.outputs.count != '0'
+    name: ${{ matrix.id }}
+    runs-on: ${{ matrix.os }}
+    environment: desktop-checkpoints
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Test public checkpoint and provenance controls
+        run: node --test ci/retain-candidate.test.mjs ci/requalification-contract.test.mjs ci/verify-qa-source.test.mjs ci/candidate-archive.test.mjs ci/cloud-checkpoint.test.mjs
+      - uses: ./.github/actions/privacy-tools
+      - name: Verify checkpoint identity and encrypted archive
+        id: checkpoint
+        timeout-minutes: 20
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_REF: ${{ inputs.qa_source_ref }}
+        run: >-
+          node ci/cloud-checkpoint.mjs prepare --run '${{ matrix.checkpoint_run }}'
+          --attempt '${{ matrix.checkpoint_attempt }}' --target '${{ matrix.id }}'
+          --qa-ref "$QA_REF" --output cloud-state
+      - name: Verify trusted executor before key import
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --no-ext-diff --no-textconv --exit-code "$GITHUB_SHA" -- ci scripts .github
+      - name: Restore encrypted checkpoint without retaining its key
+        timeout-minutes: 10
+        env:
+          READER_CHECKPOINT_PRIVATE_KEY: ${{ secrets.DESKTOP_CHECKPOINT_PRIVATE_KEY }}
+        run: |
+          node ci/retain-candidate.mjs restore-cloud cloud-state/encrypted cloud-state/restored cloud-state/expected.json
+      - name: Configure canonical Windows checkout
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+      - name: Checkout immutable application source
+        uses: actions/checkout@v4
+        with:
+          repository: lwtlab/lwt-core
+          ref: ${{ steps.checkpoint.outputs.source }}
+          path: source
+          ssh-key: ${{ secrets.PRIVATE_SOURCE_SSH_KEY }}
+          persist-credentials: false
+          submodules: false
+      - name: Checkout independently reviewed QA
+        if: steps.checkpoint.outputs.qa != steps.checkpoint.outputs.source
+        uses: actions/checkout@v4
+        with:
+          repository: lwtlab/lwt-core
+          ref: ${{ steps.checkpoint.outputs.qa }}
+          path: qa-source
+          ssh-key: ${{ secrets.PRIVATE_SOURCE_SSH_KEY }}
+          persist-credentials: false
+          submodules: false
+      - name: Initialize only the fixed public Rust inputs
+        run: |
+          node ci/private-step.mjs submodules source git -c submodule.aspeak.url=https://github.com/XUJiahua/aspeak.git -c submodule.srtparse.url=https://github.com/XUJiahua/srtparse.git submodule update --init aspeak srtparse
+          if [[ -d qa-source ]]; then
+            node ci/private-step.mjs qa-submodules source git -C ../qa-source -c submodule.aspeak.url=https://github.com/XUJiahua/aspeak.git -c submodule.srtparse.url=https://github.com/XUJiahua/srtparse.git submodule update --init aspeak srtparse
+          fi
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.2
+          package_json_file: source/apps/reader/package.json
+      - name: Install Linux native runtime and display tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libfuse2 xvfb xauth openbox x11-utils iproute2
+      - name: Install frozen QA dependencies
+        timeout-minutes: 10
+        env:
+          READER_INSTALL_NETWORK: direct
+          READER_CREDENTIAL_FREE_SOURCE: '1'
+        run: node ci/private-step.mjs dependencies source/apps/reader bash --noprofile --norc scripts/install.sh --frozen-lockfile
+      - name: Verify unchanged compilation inputs and selected QA contracts
+        env:
+          READER_CREDENTIAL_FREE_SOURCE: '1'
+          SOURCE_REF: ${{ steps.checkpoint.outputs.source }}
+          QA_SOURCE_REF: ${{ steps.checkpoint.outputs.qa }}
+        run: |
+          args=(--source "$GITHUB_WORKSPACE/source" --source-ref "$SOURCE_REF")
+          if [[ "$QA_SOURCE_REF" != "$SOURCE_REF" ]]; then args+=(--qa-source "$GITHUB_WORKSPACE/qa-source" --qa-ref "$QA_SOURCE_REF"); fi
+          node ci/private-step.mjs qa-inputs source node ../ci/verify-qa-source.mjs link "${args[@]}"
+          node ci/private-step.mjs qa-contracts source node ../ci/verify-qa-source.mjs run-volume-contracts "${args[@]}"
+          node ci/private-step.mjs host-contracts source node ../ci/verify-qa-source.mjs run-host-contracts "${args[@]}" --vitest "$GITHUB_WORKSPACE/source/apps/reader/node_modules/vitest/vitest.mjs" -- --maxWorkers=1 \
+            scripts/reader-module-preloads.test.ts scripts/electron-sqlite.test.ts electron/main lib/desktop app/api/health/route.test.ts \
+            lib/transcribe/asr-readiness.test.ts lib/transcribe/availability.test.ts lib/transcribe/paths.test.ts \
+            lib/transcribe/sync.test.ts lib/transcribe/qwen3/manager.test.ts app/api/transcribe/route.test.ts \
+            app/api/transcribe/sync/route.test.ts app/api/transcribe/retry/route.test.ts app/api/narration/route.test.ts \
+            lib/config/store.test.ts lib/config/store-atomic.test.ts lib/config/store-read-errors.test.ts lib/config/store-corruption.test.ts lib/db/client-retry.test.ts \
+            lib/application/sync-push/review-local.real-db.test.ts lib/lang/current.test.ts lib/lang/context.test.ts \
+            components/add-content/AddContentDialog.test.tsx embed/app/routes/profile-route.test.tsx \
+            lib/articles/part-store-read-errors.test.ts lib/articles/part-store-corruption.test.ts lib/articles/part-store-durable.test.ts scripts/desktop-storage-probe.test.ts lib/articles/part-store.test.ts lib/books/list.test.ts \
+            app/api/articles/[slug]/route.test.ts app/api/articles/[slug]/parts/[partId]/route.test.ts
+      - name: Place restored bytes in the immutable application candidate path
+        run: |
+          mkdir -p source/apps/reader/release/core
+          node --input-type=module -e 'import{renameSync,existsSync}from"node:fs";const to="source/apps/reader/release/core/${{ matrix.id }}";if(existsSync(to))throw Error("Existing candidate refused");renameSync("cloud-state/restored",to);'
+      - name: Execute complete native QA without compilation
+        timeout-minutes: 80
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          READER_CLOUD_RECHECK: '1'
+          READER_INSTALLER_TEST_DISPOSABLE: '1'
+          SOURCE_REF: ${{ steps.checkpoint.outputs.source }}
+          QA_SOURCE_REF: ${{ steps.checkpoint.outputs.qa }}
+          VERIFY_UPGRADE: ${{ steps.checkpoint.outputs.verify_upgrade }}
+        run: |
+          args=(--source "$GITHUB_WORKSPACE/source" --expected cloud-state/expected.json --output cloud-state/qa-result --defer-privacy)
+          if [[ "$QA_SOURCE_REF" != "$SOURCE_REF" ]]; then args+=(--qa-source "$GITHUB_WORKSPACE/qa-source" --qa-ref "$QA_SOURCE_REF"); fi
+          if [[ "$VERIFY_UPGRADE" == true ]]; then
+            args+=(--baseline "$GITHUB_WORKSPACE/cloud-state/baseline" --baseline-archive "$GITHUB_WORKSPACE/cloud-state/baseline.zip" --baseline-config "$GITHUB_WORKSPACE/cloud-state/upgrade-baselines.json")
+          else args+=(--baseline-rebuild); fi
+          node ci/recheck-candidate.mjs "${args[@]}"
+      - name: Audit final candidate files before upload
+        timeout-minutes: 35
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          QA_REF: ${{ inputs.qa_source_ref }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --no-ext-diff --no-textconv --exit-code "$GITHUB_SHA" -- ci scripts .github
+          node ci/private-step.mjs qualification source node ../ci/cloud-checkpoint.mjs qualify \
+            --run '${{ matrix.checkpoint_run }}' --attempt '${{ matrix.checkpoint_attempt }}' --target '${{ matrix.id }}' \
+            --archive "$GITHUB_WORKSPACE/cloud-state/checkpoint.zip" --qa-ref "$QA_REF" \
+            --source "$GITHUB_WORKSPACE/source" --state "$GITHUB_WORKSPACE/cloud-state/state.json" \
+            --result "$GITHUB_WORKSPACE/cloud-state/qa-result/result.json" --expected "$GITHUB_WORKSPACE/cloud-state/expected.json" \
+            --candidate "$GITHUB_WORKSPACE/source/apps/reader/release/core/${{ matrix.id }}"
+      - name: Upload privacy-checked candidate artifacts only
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-${{ matrix.id }}-candidate-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            source/apps/reader/release/core/${{ matrix.id }}/*.dmg
+            source/apps/reader/release/core/${{ matrix.id }}/*.zip
+            source/apps/reader/release/core/${{ matrix.id }}/*.exe
+            source/apps/reader/release/core/${{ matrix.id }}/*.AppImage
+            source/apps/reader/release/core/${{ matrix.id }}/*.deb
+            source/apps/reader/release/core/${{ matrix.id }}/*.blockmap
+            source/apps/reader/release/core/${{ matrix.id }}/desktop-*.yml
+            source/apps/reader/release/core/${{ matrix.id }}/desktop-*.json
+            source/apps/reader/release/core/${{ matrix.id }}/SHA256SUMS
+      - name: Encrypt private recheck diagnostics
+        if: always()
+        run: |
+          if [[ -f cloud-state/qa-result/private-qa.log ]]; then cat cloud-state/qa-result/private-qa.log >> "$RUNNER_TEMP/reader-private-build.log"; fi
+          node ci/seal-log.mjs
+      - name: Upload encrypted recheck diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-${{ matrix.id }}-recheck-log-${{ github.run_attempt }}
+          retention-days: 3
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/reader-private-build.log.enc.json

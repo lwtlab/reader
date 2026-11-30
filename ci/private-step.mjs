@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { taskProgress } from './reader-task-progress.mjs';
+import { sourceProcessEnvironment } from './source-process-env.mjs';
 
 const [phase, workingDirectory, command, ...args] = process.argv.slice(2);
 if (!/^[a-z-]+$/.test(phase ?? '') || !['source', 'source/apps/reader'].includes(workingDirectory) || !command) throw new Error('Invalid build step');
@@ -19,7 +20,8 @@ const executable = process.platform === 'win32' && command === 'bash'
 // Consume bounded chunks without forwarding private output to the public console.
 const child = spawn(executable, args, { cwd: path.resolve(workingDirectory),
   shell: process.platform === 'win32' && command === 'pnpm',
-  stdio: ['ignore', 'pipe', 'pipe'], env: process.env });
+  stdio: ['ignore', 'pipe', 'pipe'], env: process.env.READER_CREDENTIAL_FREE_SOURCE === '1'
+    ? sourceProcessEnvironment(process.env) : process.env });
 for (const stream of [child.stdout, child.stderr]) {
   stream?.on('data', chunk => appendFileSync(log, chunk));
 }

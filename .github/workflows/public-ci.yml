@@ -29,6 +29,7 @@ jobs:
         run: >-
           node --test ci/retain-candidate.test.mjs ci/recheck-candidate.test.mjs
           ci/verify-recheck-baseline.test.mjs ci/release-status.test.mjs
+          ci/candidate-archive.test.mjs ci/cloud-checkpoint.test.mjs ci/requalification-contract.test.mjs
   windows-qa-source:
     name: Windows QA source contracts
     runs-on: windows-latest

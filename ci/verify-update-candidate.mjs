@@ -3,6 +3,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyBaseline } from './verify-portable-baseline.mjs';
+import { collectCheckpointExecution, validateRequalificationBaseline } from './requalification-contract.mjs';
 
 export const updateBaselines = JSON.parse(readFileSync(new URL('./update-signing-baselines.json', import.meta.url), 'utf8'));
 
@@ -23,17 +24,22 @@ export function selectUpdateCandidates(requested, sourceRef, approved = updateBa
     assert.equal(item.update_policy, platform === 'darwin' ? 'signed-stable-v1' : 'project-authenticated-v1');
     assert.ok(Number.isSafeInteger(item.run_id) && item.run_id > 0);
     assert.ok(Number.isSafeInteger(item.artifact_id) && item.artifact_id > 0);
-    assert.equal(item.artifact_name, `reader-${id}-${platform === 'darwin' ? 'signed-' : ''}candidate`);
+    if (item.producer_kind && platform !== 'darwin') {
+      validateRequalificationBaseline(id, item);
+      assert.equal(item.artifact_name, `reader-${id}-candidate-${item.attempt}`);
+    } else {
+      assert.equal(item.artifact_name, `reader-${id}-${platform === 'darwin' ? 'signed-' : ''}candidate`);
+    }
     return { ...item, id, platform, arch };
   });
 }
 
-export function verifyUpdateCandidate(target, run, artifact, jobs, approved = updateBaselines) {
+export function verifyUpdateCandidate(target, run, artifact, jobs, approved = updateBaselines, originExecution) {
   const baseline = approved[target];
   assert.ok(baseline, 'Missing approved update candidate');
   selectUpdateCandidates(target, baseline.source_ref, approved);
   if (!target.startsWith('darwin-')) {
-    verifyBaseline(target, run, artifact, jobs, approved);
+    verifyBaseline(target, run, artifact, jobs, approved, originExecution);
     const job = jobs.find(item => item.name === target);
     const audit = job.steps.find(step => step.name === 'Audit final candidate files before upload');
     const upload = job.steps.find(step => step.name === 'Upload privacy-checked candidate artifacts only');
@@ -71,16 +77,10 @@ export function verifyUpdateCandidate(target, run, artifact, jobs, approved = up
   return baseline;
 }
 
-async function main() {
-  const target = process.env.UPDATE_TARGET;
-  if (process.env.UPDATE_SELECT === 'true') {
-    const matrix = selectUpdateCandidates(target, process.env.SOURCE_REF);
-    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\n`);
-    return;
-  }
+export async function verifyUpdateCandidateOnline(target, approved = updateBaselines) {
   assert.equal(process.env.GITHUB_REPOSITORY, 'lwtlab/reader');
   assert.ok(process.env.GITHUB_TOKEN);
-  const baseline = updateBaselines[target];
+  const baseline = approved[target];
   assert.ok(baseline);
   async function get(endpoint) {
     const response = await fetch(`https://api.github.com/repos/lwtlab/reader/${endpoint}`, {
@@ -90,12 +90,29 @@ async function main() {
     assert.ok(response.ok, `Update candidate API: ${response.status}`);
     return response.json();
   }
+  const record = Object.hasOwn(baseline, 'producer_kind') && !target.startsWith('darwin-')
+    ? validateRequalificationBaseline(target, baseline) : null;
+  const execution = `actions/runs/${baseline.run_id}${record ? `/attempts/${baseline.attempt}` : ''}`;
   const [run, artifact, jobs] = await Promise.all([
-    get(`actions/runs/${baseline.run_id}`), get(`actions/artifacts/${baseline.artifact_id}`),
-    get(`actions/runs/${baseline.run_id}/jobs?per_page=100`),
+    get(execution), get(`actions/artifacts/${baseline.artifact_id}`),
+    get(`${execution}/jobs?per_page=100`),
   ]);
-  verifyUpdateCandidate(target, run, artifact, jobs.jobs);
+  if (record) assert.equal(jobs.total_count, jobs.jobs.length, 'Incomplete qualified-job collection');
+  const originExecution = record
+    ? await collectCheckpointExecution(record.checkpoint, get) : undefined;
+  verifyUpdateCandidate(target, run, artifact, jobs.jobs, approved, originExecution);
   console.log('Approved final update candidate provenance, native gates, archive digest and retention verified');
+  return baseline;
+}
+
+async function main() {
+  const target = process.env.UPDATE_TARGET;
+  if (process.env.UPDATE_SELECT === 'true') {
+    const matrix = selectUpdateCandidates(target, process.env.SOURCE_REF);
+    appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\n`);
+    return;
+  }
+  await verifyUpdateCandidateOnline(target);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

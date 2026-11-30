@@ -1,0 +1,71 @@
+name: Import qualified desktop checkpoints
+run-name: Checkpoint import ${{ inputs.target }} (no compilation)
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Reviewed historical candidate to import without recompilation
+        required: true
+        default: all
+        type: choice
+        options: [all, darwin-arm64, darwin-x64, win32-x64, linux-x64]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  targets:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: select
+        env:
+          TARGET: ${{ inputs.target }}
+        run: node --input-type=module -e 'import fs from "node:fs";const t=JSON.parse(fs.readFileSync("ci/targets.json"));const m=t.filter(t=>process.env.TARGET==="all"||t.id===process.env.TARGET);if(!m.length)throw Error("Target required");fs.appendFileSync(process.env.GITHUB_OUTPUT,`matrix=${JSON.stringify(m)}\n`);'
+  import:
+    needs: targets
+    name: import-${{ matrix.id }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Verify original qualified producer
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node ci/cloud-checkpoint.mjs import --target '${{ matrix.id }}' --output imported
+      - name: Encrypt imported qualified checkpoint
+        run: node ci/cloud-checkpoint.mjs seal-import --target '${{ matrix.id }}' --candidate imported/candidate --output encrypted
+      - name: Upload encrypted unqualified build checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-${{ matrix.id }}-unqualified-checkpoint-${{ github.run_attempt }}
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+          path: encrypted
+      - name: Encrypt private import diagnostics
+        if: always()
+        run: node ci/seal-log.mjs
+      - name: Upload encrypted import diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-${{ matrix.id }}-import-log-${{ github.run_attempt }}
+          retention-days: 3
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/reader-private-build.log.enc.json
