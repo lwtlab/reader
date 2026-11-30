@@ -412,6 +412,7 @@ jobs:
 
       - name: Build unsigned candidates without publishing
         timeout-minutes: ${{ matrix.id == 'darwin-x64' && 60 || matrix.id == 'win32-x64' && 60 || 40 }}
+        id: compile
         env:
           CI: true
           NODE_OPTIONS: --max-old-space-size=4096
@@ -426,6 +427,41 @@ jobs:
           if [[ "$READER_INCLUDE_RUNTIME" == "true" ]]; then update_args+=(--with-speech-runtime); fi
           node ci/private-step.mjs build source/apps/reader pnpm dist --profile=core --unsigned --${{ matrix.arch }} --publish never "${update_args[@]}"
 
+      - name: Prepare checksums
+        run: |
+          node ci/private-step.mjs checksums source/apps/reader node scripts/desktop-artifacts.mjs ${{ matrix.platform }} ${{ matrix.arch }} core
+          node ci/private-step.mjs verify source/apps/reader node scripts/desktop-artifacts.mjs ${{ matrix.platform }} ${{ matrix.arch }} core --verify
+
+      # Persist before native QA: a later failure/timeout must not force recompilation.
+      # This is encrypted engineering material, never a qualified/publication candidate.
+      - name: Encrypt unqualified build checkpoint
+        id: checkpoint
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+          QA_SOURCE_REF: ${{ inputs.qa_source_ref }}
+          BUILD_TARGET: ${{ matrix.id }}
+          BUILD_OUTCOME: ${{ steps.compile.outcome }}
+          READER_INCLUDE_RUNTIME: ${{ inputs.include_runtime }}
+          READER_ENABLE_UPDATES: ${{ inputs.enable_updates }}
+        run: >-
+          node ci/private-step.mjs checkpoint source node ../ci/retain-candidate.mjs seal
+          apps/reader/release/core/${{ matrix.platform }}-${{ matrix.arch }}
+          "$RUNNER_TEMP/reader-unqualified-checkpoint"
+
+      - name: Upload encrypted unqualified build checkpoint
+        id: checkpoint-upload
+        if: steps.checkpoint.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-${{ matrix.id }}-unqualified-checkpoint
+          retention-days: 3
+          if-no-files-found: error
+          compression-level: 0
+          path: ${{ runner.temp }}/reader-unqualified-checkpoint
+
       - name: Audit packaged source maps
         run: node ci/private-step.mjs audit source node ../ci/audit-package.mjs apps/reader/release/core/${{ matrix.platform }}-${{ matrix.arch }}/${{ matrix.app }}
 
@@ -435,11 +471,6 @@ jobs:
           node ci/private-step.mjs service source/apps/reader node scripts/smoke-desktop-package.mjs
           release/core/${{ matrix.platform }}-${{ matrix.arch }}/${{ matrix.executable }}
           release/core/${{ matrix.platform }}-${{ matrix.arch }}/${{ matrix.resources }}
-
-      - name: Prepare checksums
-        run: |
-          node ci/private-step.mjs checksums source/apps/reader node scripts/desktop-artifacts.mjs ${{ matrix.platform }} ${{ matrix.arch }} core
-          node ci/private-step.mjs verify source/apps/reader node scripts/desktop-artifacts.mjs ${{ matrix.platform }} ${{ matrix.arch }} core --verify
 
       - name: Validate installed desktop window
         timeout-minutes: 5

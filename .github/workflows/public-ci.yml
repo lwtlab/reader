@@ -8,6 +8,27 @@ permissions:
 env:
   ASTRO_TELEMETRY_DISABLED: '1'
 jobs:
+  checkpoint-hosts:
+    name: Desktop checkpoint contracts (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Test encrypted recovery and independent native QA contracts
+        # Authored synthetic files only; no private checkout or credentials.
+        run: >-
+          node --test ci/retain-candidate.test.mjs ci/recheck-candidate.test.mjs
+          ci/verify-recheck-baseline.test.mjs ci/release-status.test.mjs
   windows-qa-source:
     name: Windows QA source contracts
     runs-on: windows-latest

@@ -24,7 +24,9 @@ export function auditPackagedSourceMaps(directory, asar) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const require = createRequire(fileURLToPath(new URL('../source/apps/reader/package.json', import.meta.url)));
+  const require = createRequire(process.env.READER_PRIVACY_TOOLS
+    ? path.resolve(process.env.READER_PRIVACY_TOOLS, 'package.json')
+    : fileURLToPath(new URL('../source/apps/reader/package.json', import.meta.url)));
   auditPackagedSourceMaps(path.resolve(process.argv[2]), require('@electron/asar'));
   console.log('Packaged code source-map audit passed');
 }

@@ -29,6 +29,13 @@ Native candidates verify frozen source-input and original-notice bytes immediate
 checkout, before installing native tools or Reader dependencies; this early integrity check does not
 replace full dependency/notice coverage checks or make a redistribution decision.
 
+After compilation, the producer saves a three-day encrypted `UNQUALIFIED` checkpoint
+before native QA. Maintainers can [recover and recheck the exact installers](ci/desktop-recheck.md)
+on a controlled native host without recompiling or adding a CI decryption key.
+This local diagnostic path does not qualify a failed producer for signing or publication.
+[Exact-attempt stage summaries](ci/release-status.md) distinguish compilation, QA,
+privacy/upload and recoverable encrypted material, and record their measured durations.
+
 The native candidate lane optionally accepts a separate immutable `qa_source_ref` for reviewed
 host-test, owned-volume, Windows portable and renderer QA corrections. Both revision inputs use full lowercase 40-character
 commit SHAs; empty QA means the application source remains the test source. The public verifier
