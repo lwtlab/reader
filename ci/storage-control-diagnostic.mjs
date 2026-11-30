@@ -11,6 +11,33 @@ import { verifyQaSource } from './verify-qa-source.mjs';
 export const DIAGNOSTIC_SOURCE = '1226976f05d196fe9d158b41d38f6a7f8386a89c';
 const ci = fileURLToPath(new URL('.', import.meta.url));
 const approved = JSON.parse(readFileSync(new URL('./checkpoint-import-baselines.json', import.meta.url)))['win32-x64'];
+export function diagnosticEnvironment(input) {
+  const env = sourceProcessEnvironment(input);
+  function canonical(name, value) {
+    for (const key of Object.keys(env)) if (key.toLowerCase() === name.toLowerCase()) delete env[key];
+    env[name] = value;
+  }
+  // process.env on Windows performs case-insensitive lookup; spreading it into
+  // a plain object does not. Normalize only this fixed diagnostic's inputs.
+  for (const name of ['SystemRoot', 'RUNNER_TEMP']) {
+    const values = Object.entries(env).filter(([key]) => key.toLowerCase() === name.toLowerCase()).map(([, value]) => value);
+    assert.ok(values.length && values.every(value => typeof value === 'string' && value.length && value === values[0]), `Missing or ambiguous diagnostic ${name}`);
+    canonical(name, values[0]);
+  }
+  canonical('PSModulePath', path.join(env.SystemRoot, 'System32/WindowsPowerShell/v1.0/Modules'));
+  canonical('READER_INSTALLER_TEST_DISPOSABLE', '1');
+  return env;
+}
+
+export function applyDiagnosticEnvironment(input = process.env) {
+  const env = diagnosticEnvironment(input);
+  for (const name of Object.keys(input)) if (!Object.hasOwn(env, name)) delete input[name];
+  // Private original adapters also read the current process environment before
+  // spawning. Restore canonical safe values after deleting their old spellings.
+  for (const [name, value] of Object.entries(env)) input[name] = value;
+  return env;
+}
+
 export function fixedApproval(value = approved) {
   assert.equal(value.source_ref, DIAGNOSTIC_SOURCE);
   assert.equal(value.qa_source_ref, DIAGNOSTIC_SOURCE);
@@ -39,7 +66,7 @@ export function diagnosticPlan(source, candidate, node = process.execPath) {
     '--source-ref', DIAGNOSTIC_SOURCE, '--entry', 'smoke-desktop-storage.mjs', '--candidate', candidate];
   const powershellCase = (id, args) => ({ id, command: powershell,
     args: ['-NoProfile', '-NonInteractive', '-Command',
-      '$qaArgs=@($env:READER_DIAGNOSTIC_ARGS | ConvertFrom-Json); & $env:READER_DIAGNOSTIC_NODE @qaArgs; exit $LASTEXITCODE'],
+      "$env:PSModulePath=Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\Modules'; $qaArgs=@($env:READER_DIAGNOSTIC_ARGS | ConvertFrom-Json); & $env:READER_DIAGNOSTIC_NODE @qaArgs; exit $LASTEXITCODE"],
     env: { READER_DIAGNOSTIC_NODE: node, READER_DIAGNOSTIC_ARGS: JSON.stringify(args) } });
   return [
     { id: 'original-controls-direct', command: node, args: controls, env: {} },
@@ -167,14 +194,11 @@ async function main() {
   assert.equal(process.platform, 'win32'); assert.equal(process.arch, 'x64');
   assert.equal(process.env.GITHUB_REF, 'refs/heads/main');
   assert.equal(process.env.GITHUB_EVENT_NAME, 'workflow_dispatch');
-  const env = sourceProcessEnvironment(process.env);
-  for (const name of Object.keys(process.env)) if (!Object.hasOwn(env, name)) delete process.env[name];
+  const env = applyDiagnosticEnvironment();
   const source = realpathSync.native(path.resolve(sourceArg)), output = path.resolve(outputArg);
   assert.deepEqual(JSON.parse(readFileSync(path.resolve(source, '../diagnostic-input/origin.json'))), fixedApproval());
   verifyQaSource({ source, sourceRef: DIAGNOSTIC_SOURCE });
   const candidate = placeDiagnosticCandidate(source, path.resolve(source, '../diagnostic-input'));
-  env.READER_INSTALLER_TEST_DISPOSABLE = '1';
-  env.PSModulePath = path.join(env.SystemRoot, 'System32/WindowsPowerShell/v1.0/Modules');
   process.env.READER_INSTALLER_TEST_DISPOSABLE = '1'; process.env.PSModulePath = env.PSModulePath;
   mkdirSync(output, { mode: 0o700 });
   const save = cases => console.log('[storage-diagnostic] case-states', JSON.stringify({
