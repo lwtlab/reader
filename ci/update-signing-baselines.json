@@ -37,15 +37,14 @@
   },
   "win32-x64": {
     "os": "windows-latest",
-    "run_id": 45957002971,
-    "artifact_id": 15181611284,
+    "run_id": 46365309531,
+    "artifact_id": 15356205376,
     "artifact_name": "reader-win32-x64-candidate",
-    "archive_digest": "sha256:dfdbaeadf0ba65ba4b2e75f773fa38628596a8a6d916c65d5189645ed394ea9d",
-    "source_ref": "ecb4a655deafa8d3150e6618cd50ac76fd5457cb",
-    "workflow_ref": "ae5dc4ae6aeff90568429de27af9e897e327828e",
-    "version": "0.26.1",
+    "archive_digest": "sha256:7810270fb61b1ddc2e03435bfdc1c00b96bc12acb8eb5c220371bb88cb259efe",
+    "source_ref": "1226976f05d196fe9d158b41d38f6a7f8386a89c",
+    "workflow_ref": "a1376cc475b60d3316152d787a80b345fef0134a",
+    "version": "0.26.3",
     "profile": "core",
-    "update_policy": "project-authenticated-v1",
-    "qa_source_ref": "b7cb7f53412704601406b186050eda62e27e166e"
+    "update_policy": "project-authenticated-v1"
   }
 }
