@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -65,6 +65,15 @@ test('installer materialization copies the installed app and finishes owned clea
   assert.deepEqual(calls, ['install', 'remove', 'cleanup']);
   assert.equal(readFileSync(path.join(candidate, selected.executable), 'utf8'), 'synthetic installed executable');
   await assert.rejects(materializeCandidate(source, candidate, target, adapter));
+  const redirected = path.join(root, 'redirected'); mkdirSync(redirected);
+  const outside = path.join(root, 'outside'); mkdirSync(outside);
+  const redirect = process.platform === 'darwin'
+    ? path.dirname(path.join(redirected, selected.app)) : path.join(redirected, selected.app);
+  symlinkSync(outside, redirect, process.platform === 'win32' ? 'junction' : 'dir');
+  let installedOutside = false;
+  await assert.rejects(materializeCandidate(source, redirected, target, async () => { installedOutside = true; return adapter(); }));
+  assert.equal(installedOutside, false, 'Redirected output must be rejected before installation');
+  assert.equal(existsSync(path.join(outside, 'Reader.app')), false);
   const failed = path.join(root, 'failed'); mkdirSync(failed);
   let owned;
   await assert.rejects(materializeCandidate(source, failed, target, async (_directory, workspace) => {

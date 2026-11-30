@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, cpSync, readFileSync, writeFileSync, lstatSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -76,15 +76,22 @@ export async function executeRecheck(plan, execute, save = () => {}) {
 export async function materializeCandidate(source, candidate, target, adapter) {
   const t = targets.find(t => t.id === target);
   assert.ok(t && t.platform === process.platform && t.arch === process.arch, 'Recheck needs the original native host');
+  candidate = realpathSync.native(candidate);
   const destination = path.join(candidate, t.app);
-  assert.ok(!existsSync(destination), 'Refusing an existing unpacked application');
+  const absent = filename => {
+    try { lstatSync(filename); return false; }
+    catch (error) { if (error.code === 'ENOENT') return true; throw error; }
+  };
+  assert.ok(absent(destination), 'Refusing an existing unpacked application or link');
+  const parent = path.dirname(destination);
+  assert.ok(parent === candidate || absent(parent), 'Refusing an existing unpacked application parent or link');
   const root = mkdtempSync(path.join(os.tmpdir(), 'reader-recheck-install-'));
   let installed;
   try {
     installed = await adapter(candidate, root, t.platform, t.arch);
     await installed.install();
     const app = t.platform === 'darwin' ? path.resolve(path.dirname(installed.executable), '../..') : path.dirname(installed.executable);
-    mkdirSync(path.dirname(destination), { recursive: true });
+    if (parent !== candidate) mkdirSync(parent);
     cpSync(app, destination, { recursive: true, dereference: false, verbatimSymlinks: true, errorOnExist: true, force: false });
     await installed.remove();
   } finally {
@@ -133,6 +140,10 @@ async function main() {
   const t = targets.find(t => t.id === binding.target);
   assert.ok(t && t.platform === process.platform && t.arch === process.arch, 'Candidate needs its original native host');
   const candidate = path.join(source, 'apps/reader/release/core', t.id);
+  const actualCandidate = realpathSync.native(candidate);
+  assert.equal(process.platform === 'win32' ? actualCandidate.toLowerCase() : actualCandidate,
+    process.platform === 'win32' ? candidate.toLowerCase() : candidate,
+    'Restored candidate ancestors must not redirect outside the application');
   // The external expected receipt digest must come from the separately verified Actions artifact.
   const { verifyRestoredCandidate } = await import('./retain-candidate.mjs');
   await verifyRestoredCandidate(candidate, expected);
