@@ -4,6 +4,7 @@ import {mkdtempSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {requireOwnedVolumeCommand} from './runtime-volume-command.mjs';
 
 // Manual diagnostic only; all output belongs inside private-step's encrypted log.
 assert.equal(process.platform,'darwin');
@@ -23,12 +24,12 @@ for(let attempt=1;attempt<=3;attempt++){
     stage='capacity';const release=await fillBoundedVolume(volume.directory,volume.marker,volume.hostRoot);release();
     writeFileSync(path.join(volume.directory,'authored-restored.txt'),'Authored capacity diagnostic; no user data.');
     const execute=async(file,args,options)=>{
-      assert.equal(file,'/usr/bin/hdiutil');
+      requireOwnedVolumeCommand(file,args,device);
       try{return execFileSync(file,args,{...options,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:8*1024*1024}).trim();}
       catch(error){
-        if(args[0]==='detach'){
+        if(args[0]==='detach'||args[0]==='eject'){
           const text=String(error.stderr??'');
-          console.log(JSON.stringify({kind:'owned-detach-error-classification',attempt,force:args.includes('-force'),exit:Number.isInteger(error.status)?error.status:null,busy:/busy|in use/i.test(text),permission:/permission|not permitted/i.test(text),notFound:/not found|no such|not attached/i.test(text)}));
+          console.log(JSON.stringify({kind:'owned-detach-error-classification',attempt,operation:args[0],force:args.includes('-force'),exit:Number.isInteger(error.status)?error.status:null,busy:/busy|in use/i.test(text),permission:/permission|not permitted/i.test(text),notFound:/not found|no such|not attached/i.test(text)}));
           // Inspect handles only below this freshly created bounded volume.
           const {spawnSync}=await import('node:child_process');
           const handles=spawnSync('/usr/sbin/lsof',['-Fpcn','+D',volume.directory],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024});
