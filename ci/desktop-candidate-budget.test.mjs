@@ -49,8 +49,13 @@ for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64']) {
 test('cloud QA retains individual native limits and mandatory final audit/upload ordering', () => {
   const qa = readFileSync(new URL('../.github/workflows/desktop-recheck.yml', import.meta.url), 'utf8');
   assert.match(qa, /timeout-minutes: 120/);
-  assert.match(qa, /- name: Execute complete native QA without compilation\n\s+timeout-minutes: 80/);
-  assert.match(qa, /- name: Audit final candidate files before upload\n\s+timeout-minutes: 35/);
+  function step(name) {
+    const parts = qa.replace(/\r\n/gu, '\n').split(`      - name: ${name}\n`);
+    assert.equal(parts.length, 2, 'Required QA step must occur exactly once');
+    return parts[1].split(/\n      - /u)[0];
+  }
+  assert.match(step('Execute complete native QA without compilation'), /(?:^|\n)        timeout-minutes: 80(?:\n|$)/u);
+  assert.match(step('Audit final candidate files before upload'), /(?:^|\n)        timeout-minutes: 35(?:\n|$)/u);
   const audit = qa.indexOf('- name: Audit final candidate files before upload');
   const upload = qa.indexOf('- name: Upload privacy-checked candidate artifacts only');
   assert.ok(audit > 0 && upload > audit);

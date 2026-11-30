@@ -166,6 +166,7 @@ async function main() {
   // application module: its installer adapter also spawns native processes.
   const safeEnvironment = sourceProcessEnvironment(process.env);
   for (const name of Object.keys(process.env)) if (!Object.hasOwn(safeEnvironment, name)) delete process.env[name];
+  if (process.platform === 'win32') process.env.PSModulePath = path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/Modules');
   const module = await import(pathToFileURL(path.join(reader, 'scripts/desktop-installer-target.mjs')));
   module.requireDisposableHost(process.platform);
   module.verifiedInstallerArtifacts(candidate, t.platform, t.arch);
