@@ -54,7 +54,7 @@
     }
   },
   "win32-x64": {
-    "qa_source_ref": "43076e872a4653fbe7c237e0d6a0444e66c62465",
+    "qa_source_ref": "1226976f05d196fe9d158b41d38f6a7f8386a89c",
     "from": {
       "os": "windows-latest",
       "run_id": 45963495069,
@@ -69,13 +69,13 @@
     },
     "to": {
       "os": "windows-latest",
-      "run_id": 45955014230,
-      "artifact_id": 15178304045,
+      "run_id": 46375972367,
+      "artifact_id": 15357245996,
       "artifact_name": "reader-win32-x64-authenticated-candidate",
-      "archive_digest": "sha256:7e97266fd7ec1d2b0d6aab69bfe00b72310765b030e61a152b7b21348460f4b4",
-      "source_ref": "80f695c4ac2c28b5059f77b9fe72d0201ace3060",
-      "workflow_ref": "2dc3a4acaa2f5c276fe4a1eb4293c54c3232e7b2",
-      "version": "0.26.2",
+      "archive_digest": "sha256:21632fbf076b3d29a751a207add68bbfbf1ccfa1020c4aa04ca60973b6ab6cb3",
+      "source_ref": "1226976f05d196fe9d158b41d38f6a7f8386a89c",
+      "workflow_ref": "01ab7c31567abd14f85a4b5da16fae835924164c",
+      "version": "0.26.3",
       "profile": "core",
       "update_policy": "project-authenticated-v1"
     }
