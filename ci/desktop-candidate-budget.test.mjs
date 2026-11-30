@@ -46,12 +46,15 @@ for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64']) {
   });
 }
 
-test('individual QA guards and final privacy/upload ordering keep their original limits', () => {
-  assert.match(workflow, /- name: Validate installed desktop window\n\s+timeout-minutes: 5/);
-  assert.match(workflow, /- name: Validate Linux desktop window\n\s+timeout-minutes: 5/);
-  assert.match(workflow, /- name: Install fixed Rust dependency scanner\n\s+timeout-minutes: 20/);
-  assert.match(workflow, /- name: Validate offline native reading and network restoration\n\s+timeout-minutes: 12/);
-  const audit = workflow.indexOf('- name: Audit final candidate files before upload');
-  const upload = workflow.indexOf('- name: Upload privacy-checked candidate artifacts only');
-  assert.ok(audit > 0 && upload > audit, 'All candidates must still pass final privacy before upload');
+test('cloud QA retains individual native limits and mandatory final audit/upload ordering', () => {
+  const qa = readFileSync(new URL('../.github/workflows/desktop-recheck.yml', import.meta.url), 'utf8');
+  assert.match(qa, /timeout-minutes: 120/);
+  assert.match(qa, /- name: Execute complete native QA without compilation\n\s+timeout-minutes: 80/);
+  assert.match(qa, /- name: Audit final candidate files before upload\n\s+timeout-minutes: 35/);
+  const audit = qa.indexOf('- name: Audit final candidate files before upload');
+  const upload = qa.indexOf('- name: Upload privacy-checked candidate artifacts only');
+  assert.ok(audit > 0 && upload > audit);
+  assert.doesNotMatch(workflow, /node scripts\/smoke-desktop|Upload privacy-checked candidate artifacts only/);
+  assert.match(workflow, /READER_VERIFY_UPGRADE: \$\{\{ inputs.verify_upgrade \}\}/);
+  assert.match(workflow, /Install fixed Rust dependency scanner\n\s+timeout-minutes: 20/);
 });

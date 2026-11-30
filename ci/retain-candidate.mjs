@@ -17,14 +17,37 @@ const canonical = value => JSON.stringify(value, (key, item) => item && typeof i
 const sortedKeys = object => Object.keys(object).sort();
 const exact = (object, keys) => assert.deepEqual(sortedKeys(object), [...keys].sort(), 'Unexpected retention fields');
 
-export function validateRetentionBinding(binding) {
-  exact(binding, ['sourceRef', 'qaSourceRef', 'workflowSha', 'run', 'attempt', 'target', 'buildOutcome', 'includeRuntime', 'enableUpdates']);
+export function validateRetentionBinding(binding, schemaVersion = Object.hasOwn(binding, 'verifyUpgrade') ? 2 : 1) {
+  assert.ok([1, 2].includes(schemaVersion), 'Unsupported retention binding');
+  exact(binding, ['sourceRef', 'qaSourceRef', 'workflowSha', 'run', 'attempt', 'target', 'buildOutcome', 'includeRuntime', 'enableUpdates',
+    ...(schemaVersion === 2 ? ['verifyUpgrade'] : [])]);
   for (const field of ['sourceRef', 'qaSourceRef', 'workflowSha']) assert.match(binding[field] ?? '', /^[a-f0-9]{40}$/);
   for (const field of ['run', 'attempt']) assert.ok(Number.isSafeInteger(binding[field]) && binding[field] > 0);
   assert.ok(['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64'].includes(binding.target));
   assert.equal(binding.buildOutcome, 'success', 'Only a complete successful build may be retained');
-  for (const field of ['includeRuntime', 'enableUpdates']) assert.equal(typeof binding[field], 'boolean');
+  for (const field of ['includeRuntime', 'enableUpdates', ...(schemaVersion === 2 ? ['verifyUpgrade'] : [])]) assert.equal(typeof binding[field], 'boolean');
   return binding;
+}
+
+/** Closed public metadata; encryption never substitutes for a verified producer. */
+export function validateRetentionReceipt(receipt, { requireCloud = false } = {}) {
+  assert.ok([1, 2].includes(receipt?.schemaVersion), 'Unsupported retention receipt');
+  exact(receipt, ['schemaVersion', 'kind', 'status', 'retentionDays', 'binding', 'indexSha256', 'selectionSha256', 'payloads',
+    ...(receipt.schemaVersion === 2 ? ['cloudIndexSha256'] : [])]);
+  assert.equal(receipt.kind, KIND); assert.equal(receipt.status, 'UNQUALIFIED'); assert.equal(receipt.retentionDays, 3);
+  validateRetentionBinding(receipt.binding, receipt.schemaVersion);
+  for (const field of ['indexSha256', 'selectionSha256', ...(receipt.schemaVersion === 2 ? ['cloudIndexSha256'] : [])]) assert.match(receipt[field] ?? '', SHA);
+  assert.ok(!requireCloud || receipt.schemaVersion === 2, 'A legacy checkpoint has no cloud recipient');
+  assert.ok(Array.isArray(receipt.payloads) && receipt.payloads.length > 0 && receipt.payloads.length <= MAX_FILES);
+  let total = 0;
+  for (const [number, payload] of receipt.payloads.entries()) {
+    exact(payload, ['name', 'bytes', 'sha256']);
+    assert.equal(payload.name, `payload-${String(number).padStart(2, '0')}.bin`);
+    assert.ok(Number.isSafeInteger(payload.bytes) && payload.bytes > 0 && payload.bytes <= MAX_FILE_BYTES);
+    assert.match(payload.sha256 ?? '', SHA); total += payload.bytes;
+  }
+  assert.ok(total <= MAX_TOTAL_BYTES, 'Retained total size bound exceeded');
+  return receipt;
 }
 
 function safeName(name) {
@@ -104,8 +127,9 @@ function select(directory, binding) {
 }
 
 /** Encrypt only the exact final-file set, never source, unpacked app, logs or libraries. */
-export async function retainCandidate(directory, output, { binding, publicKey } = {}) {
-  validateRetentionBinding(binding);
+export async function retainCandidate(directory, output, { binding, publicKey, cloudPublicKey } = {}) {
+  const schemaVersion = cloudPublicKey === undefined ? 1 : 2;
+  validateRetentionBinding(binding, schemaVersion);
   const selected = select(directory, binding);
   fresh(output);
   try {
@@ -126,11 +150,15 @@ export async function retainCandidate(directory, output, { binding, publicKey } 
     }
     // Re-read selection after all streams: a late mutation of a manifest is a failure.
     assert.deepEqual(select(directory, binding), selected, 'Candidate selection changed during retention');
-    const index = Buffer.from(JSON.stringify({ schemaVersion: 1, kind: KIND, status: 'UNQUALIFIED', binding, files }));
+    const index = Buffer.from(JSON.stringify({ schemaVersion, kind: KIND, status: 'UNQUALIFIED', binding, files }));
     const sealed = Buffer.from(JSON.stringify(encryptLog(index, publicKey)));
     writeFileSync(path.join(output, 'index.enc.json'), sealed, { flag: 'wx', mode: 0o600 });
-    const receipt = { schemaVersion: 1, kind: KIND, status: 'UNQUALIFIED', retentionDays: 3, binding,
-      indexSha256: digest(sealed), selectionSha256: digest(canonical({ binding, files: selected })), payloads };
+    const cloudSealed = schemaVersion === 2 ? Buffer.from(JSON.stringify(encryptLog(index, cloudPublicKey))) : null;
+    if (cloudSealed) writeFileSync(path.join(output, 'cloud-index.enc.json'), cloudSealed, { flag: 'wx', mode: 0o600 });
+    const receipt = { schemaVersion, kind: KIND, status: 'UNQUALIFIED', retentionDays: 3, binding,
+      indexSha256: digest(sealed), ...(cloudSealed ? { cloudIndexSha256: digest(cloudSealed) } : {}),
+      selectionSha256: digest(canonical({ binding, files: selected })), payloads };
+    validateRetentionReceipt(receipt);
     const bytes = Buffer.from(`${JSON.stringify(receipt, null, 2)}\n`);
     writeFileSync(path.join(output, 'retention.json'), bytes, { flag: 'wx', mode: 0o600 });
     return { status: 'UNQUALIFIED', files: files.length, receiptSha256: digest(bytes) };
@@ -138,22 +166,28 @@ export async function retainCandidate(directory, output, { binding, publicKey } 
 }
 
 /** Restore private diagnostic bytes. A known external receipt hash is mandatory. */
-export async function restoreCandidate(directory, output, { privateKey, binding, receiptSha256 } = {}) {
+export async function restoreCandidate(directory, output, { privateKey, binding, receiptSha256, recipient = 'maintainer' } = {}) {
+  assert.ok(['maintainer', 'cloud'].includes(recipient), 'Unknown checkpoint recipient');
   validateRetentionBinding(binding); assert.match(receiptSha256 ?? '', SHA);
   assert.ok(lstatSync(directory).isDirectory() && !lstatSync(directory).isSymbolicLink());
   regular(path.join(directory, 'retention.json'), 256 * 1024);
   const receiptBytes = readFileSync(path.join(directory, 'retention.json'));
   assert.equal(digest(receiptBytes), receiptSha256, 'Retained receipt differs from the externally verified digest');
-  const receipt = JSON.parse(receiptBytes);
-  exact(receipt, ['schemaVersion', 'kind', 'status', 'retentionDays', 'binding', 'indexSha256', 'selectionSha256', 'payloads']);
-  assert.equal(receipt.schemaVersion, 1); assert.equal(receipt.kind, KIND); assert.equal(receipt.status, 'UNQUALIFIED'); assert.equal(receipt.retentionDays, 3);
-  assert.deepEqual(receipt.binding, binding); assert.match(receipt.indexSha256 ?? '', SHA); assert.match(receipt.selectionSha256 ?? '', SHA);
-  regular(path.join(directory, 'index.enc.json'), 512 * 1024);
-  const sealed = readFileSync(path.join(directory, 'index.enc.json'));
-  assert.equal(digest(sealed), receipt.indexSha256, 'Encrypted candidate index changed');
+  const receipt = validateRetentionReceipt(JSON.parse(receiptBytes), { requireCloud: recipient === 'cloud' });
+  assert.deepEqual(receipt.binding, binding);
+  const indexNames = ['index.enc.json', ...(receipt.schemaVersion === 2 ? ['cloud-index.enc.json'] : [])];
+  const envelopes = new Map();
+  for (const name of indexNames) {
+    regular(path.join(directory, name), 512 * 1024);
+    const bytes = readFileSync(path.join(directory, name));
+    assert.equal(digest(bytes), name === 'index.enc.json' ? receipt.indexSha256 : receipt.cloudIndexSha256,
+      'Encrypted candidate index changed');
+    envelopes.set(name, bytes);
+  }
+  const sealed = envelopes.get(recipient === 'cloud' ? 'cloud-index.enc.json' : 'index.enc.json');
   const index = JSON.parse(decryptLog(JSON.parse(sealed), privateKey));
   exact(index, ['schemaVersion', 'kind', 'status', 'binding', 'files']);
-  assert.equal(index.schemaVersion, 1); assert.equal(index.kind, KIND); assert.equal(index.status, 'UNQUALIFIED'); assert.deepEqual(index.binding, binding);
+  assert.equal(index.schemaVersion, receipt.schemaVersion); assert.equal(index.kind, KIND); assert.equal(index.status, 'UNQUALIFIED'); assert.deepEqual(index.binding, binding);
   assert.ok(Array.isArray(index.files) && index.files.length > 0 && index.files.length <= MAX_FILES);
   assert.equal(receipt.payloads.length, index.files.length);
   const names = new Set(), total = index.files.reduce((sum, file) => sum + file.bytes, 0);
@@ -172,7 +206,7 @@ export async function restoreCandidate(directory, output, { privateKey, binding,
   }
   const files = index.files.map(({ name, bytes, sha256 }) => ({ name, bytes, sha256 }));
   assert.equal(digest(canonical({ binding, files })), receipt.selectionSha256, 'Retained plaintext selection differs');
-  assert.deepEqual(readdirSync(directory).sort(), ['index.enc.json', 'retention.json', ...receipt.payloads.map(file => file.name)].sort(), 'Unexpected retained files');
+  assert.deepEqual(readdirSync(directory).sort(), [...indexNames, 'retention.json', ...receipt.payloads.map(file => file.name)].sort(), 'Unexpected retained files');
   fresh(output);
   try {
     for (const [number, file] of index.files.entries()) {
@@ -203,8 +237,8 @@ export async function verifyRestoredCandidate(directory, { binding, receiptSha25
   assert.equal(record.receiptSha256, receiptSha256); assert.deepEqual(record.binding, binding);
   assert.equal(digest(`${JSON.stringify(record.retentionReceipt, null, 2)}\n`), receiptSha256,
     'Restored provenance differs from the externally verified retention receipt');
+  validateRetentionReceipt(record.retentionReceipt);
   assert.deepEqual(record.retentionReceipt.binding, binding);
-  assert.equal(record.retentionReceipt.status, 'UNQUALIFIED');
   assert.equal(digest(canonical({ binding, files: record.files })), record.retentionReceipt.selectionSha256);
   assert.deepEqual(select(directory, binding), record.files, 'Restored selection or metadata changed');
   for (const entry of record.files) {
@@ -223,12 +257,22 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (command === 'seal') {
       assert.ok(!keyFile && !expectedFile);
       const env = process.env;
-      assert.ok(['true', 'false'].includes(env.READER_INCLUDE_RUNTIME) && ['true', 'false'].includes(env.READER_ENABLE_UPDATES));
+      assert.ok(['true', 'false'].includes(env.READER_INCLUDE_RUNTIME) && ['true', 'false'].includes(env.READER_ENABLE_UPDATES)
+        && ['true', 'false'].includes(env.READER_VERIFY_UPGRADE));
       const binding = { sourceRef: env.SOURCE_REF, qaSourceRef: env.QA_SOURCE_REF || env.SOURCE_REF, workflowSha: env.GITHUB_SHA,
         run: Number(env.GITHUB_RUN_ID), attempt: Number(env.GITHUB_RUN_ATTEMPT), target: env.BUILD_TARGET,
-        buildOutcome: env.BUILD_OUTCOME, includeRuntime: env.READER_INCLUDE_RUNTIME === 'true', enableUpdates: env.READER_ENABLE_UPDATES === 'true' };
+        buildOutcome: env.BUILD_OUTCOME, includeRuntime: env.READER_INCLUDE_RUNTIME === 'true', enableUpdates: env.READER_ENABLE_UPDATES === 'true',
+        verifyUpgrade: env.READER_VERIFY_UPGRADE === 'true' };
       result = await retainCandidate(path.resolve(input), path.resolve(output), { binding,
-        publicKey: readFileSync(new URL('./build-logs-public.pem', import.meta.url)) });
+        publicKey: readFileSync(new URL('./build-logs-public.pem', import.meta.url)),
+        cloudPublicKey: readFileSync(new URL('./checkpoints-public.pem', import.meta.url)) });
+    } else if (command === 'restore-cloud') {
+      assert.ok(keyFile && !expectedFile);
+      const expected = smallJson(path.resolve(keyFile)); exact(expected, ['binding', 'receiptSha256']);
+      const privateKey = process.env.READER_CHECKPOINT_PRIVATE_KEY;
+      delete process.env.READER_CHECKPOINT_PRIVATE_KEY;
+      assert.ok(privateKey, 'Cloud checkpoint key unavailable');
+      result = await restoreCandidate(path.resolve(input), path.resolve(output), { privateKey, recipient: 'cloud', ...expected });
     } else {
       assert.equal(command, 'restore'); assert.ok(keyFile && expectedFile);
       const expected = smallJson(path.resolve(expectedFile)); exact(expected, ['binding', 'receiptSha256']);

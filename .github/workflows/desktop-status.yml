@@ -1,7 +1,7 @@
 name: Desktop release stage status
 on:
   workflow_run:
-    workflows: [Desktop candidate packages]
+    workflows: [Desktop candidate packages, Desktop candidate compilation, Desktop candidate cloud QA]
     types: [completed]
     branches: [main]
   workflow_dispatch:

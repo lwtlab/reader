@@ -27,3 +27,19 @@ test('private output and spawn failures stay out of the public console', () => {
     assert.match(log, /Spawn error:/);
   } finally { rmSync(temp, { recursive: true, force: true }); }
 });
+
+test('cloud application setup cannot inherit credentials or runner command-file channels', () => {
+  const temp = mkdtempSync(path.join(os.tmpdir(), 'reader-clean-source-env-'));
+  try {
+    mkdirSync(path.join(temp, 'source'));
+    const args = [fileURLToPath(new URL('./private-step.mjs', import.meta.url)), 'probe', 'source', process.execPath,
+      '-e', 'for(const key of ["GITHUB_TOKEN","GH_TOKEN","READER_CHECKPOINT_PRIVATE_KEY","GITHUB_ENV","GITHUB_PATH","GITHUB_OUTPUT","BASH_ENV"]){if(process.env[key])throw Error("credential or command channel inherited");}if(process.env.GITHUB_ACTIONS!=="true")throw Error("native host identity missing");console.log("clean source environment");'];
+    const result = spawnSync(process.execPath, args, { cwd: temp, encoding: 'utf8', env: { ...process.env,
+      RUNNER_TEMP: temp, READER_CREDENTIAL_FREE_SOURCE: '1', GITHUB_ACTIONS: 'true',
+      GITHUB_TOKEN: 'AUTHORED-READ-TOKEN', GH_TOKEN: 'AUTHORED-OTHER-TOKEN', READER_CHECKPOINT_PRIVATE_KEY: 'AUTHORED-KEY',
+      GITHUB_ENV: path.join(temp, 'job-env'), GITHUB_PATH: path.join(temp, 'job-path'), GITHUB_OUTPUT: path.join(temp, 'output'), BASH_ENV: path.join(temp, 'shell-init') } });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(path.join(temp, 'reader-private-build.log'), 'utf8'), /clean source environment/);
+    assert.doesNotMatch(result.stdout + result.stderr, /AUTHORED/);
+  } finally { rmSync(temp, { recursive: true, force: true }); }
+});

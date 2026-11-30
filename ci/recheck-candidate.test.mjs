@@ -1,12 +1,22 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { retainCandidate, restoreCandidate } from './retain-candidate.mjs';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { executeRecheck, materializeCandidate, recheckPlan } from './recheck-candidate.mjs';
+import { executeRecheck, materializeCandidate, recheckPlan, nativeQaEnvironment } from './recheck-candidate.mjs';
 
 const source = path.resolve('synthetic-source');
 const opts = { source, sourceRef: 'a'.repeat(40), qaSource: path.resolve('synthetic-qa'), qaRef: 'b'.repeat(40), baseline: path.resolve('synthetic-baseline') };
+test('native QA does not receive CI credentials or the checkpoint key', () => {
+  const original = { PATH: 'synthetic-path', GITHUB_TOKEN: 'synthetic-token', GH_TOKEN: 'other-token',
+    READER_CHECKPOINT_PRIVATE_KEY: 'synthetic-key', ACTIONS_RUNTIME_TOKEN: 'runtime', READER_TEST_NO_SANDBOX: '0' };
+  assert.deepEqual(nativeQaEnvironment(original), { PATH: 'synthetic-path', READER_TEST_NO_SANDBOX: '0' });
+  assert.equal(original.GITHUB_TOKEN, 'synthetic-token');
+});
 for (const target of ['darwin-arm64', 'darwin-x64', 'linux-x64', 'win32-x64']) {
   test(`${target}: replay executes fixed post-build gates without rebuilding`, () => {
     const plan = recheckPlan(target, opts);
@@ -84,19 +94,79 @@ test('installer materialization copies the installed app and finishes owned clea
   rmSync(owned, { recursive: true });
 });
 
-test('checkpoint survives native QA failure without becoming a normal candidate upload', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/desktop-candidates.yml', import.meta.url), 'utf8');
-  const names = [...workflow.matchAll(/^      - name: (.+)$/gm)].map(m => m[1]);
-  const checkpoint = names.indexOf('Upload encrypted unqualified build checkpoint');
-  assert.ok(names.indexOf('Build unsigned candidates without publishing') < names.indexOf('Prepare checksums'));
-  assert.ok(names.indexOf('Prepare checksums') < names.indexOf('Encrypt unqualified build checkpoint'));
-  assert.ok(checkpoint > names.indexOf('Encrypt unqualified build checkpoint'));
-  assert.ok(checkpoint < names.indexOf('Validate isolated packaged service'));
-  const retention = workflow.slice(workflow.indexOf('      - name: Encrypt unqualified'), workflow.indexOf('      - name: Audit packaged source maps'));
-  assert.match(retention, /BUILD_OUTCOME: \$\{\{ steps\.compile\.outcome \}\}/);
-  assert.match(retention, /retention-days: 3/);
-  assert.match(retention, /compression-level: 0/);
-  assert.match(retention, /if: steps\.checkpoint\.outcome == 'success'/);
-  const final = workflow.slice(workflow.indexOf('      - name: Upload privacy-checked candidate artifacts only'), workflow.indexOf('      - name: Encrypt private build logs'));
-  assert.doesNotMatch(final, /always\(\)|continue-on-error|UNQUALIFIED|checkpoint/);
+test('separate compile/QA workflows preserve encrypted-only checkpoint and qualified-only upload', () => {
+  const compile = readFileSync(new URL('../.github/workflows/desktop-candidates.yml', import.meta.url), 'utf8');
+  const qa = readFileSync(new URL('../.github/workflows/desktop-recheck.yml', import.meta.url), 'utf8');
+  assert.ok(compile.indexOf('Build unsigned candidates without publishing') < compile.indexOf('Prepare checksums'));
+  assert.ok(compile.indexOf('Prepare checksums') < compile.indexOf('Encrypt unqualified build checkpoint'));
+  assert.ok(compile.indexOf('Encrypt unqualified build checkpoint') < compile.indexOf('Upload encrypted unqualified build checkpoint'));
+  assert.doesNotMatch(compile, /Validate isolated packaged service|Upload privacy-checked candidate artifacts only/);
+  assert.match(compile, /BUILD_OUTCOME: \$\{\{ steps\.compile\.outcome \}\}/);
+  assert.match(compile, /retention-days: 3/);
+  assert.match(compile, /unqualified-checkpoint-\$\{\{ github.run_attempt \}\}/);
+  assert.match(qa, /workflow_run:/);
+  assert.match(qa, /environment: desktop-checkpoints/);
+  assert.match(qa, /candidate-\$\{\{ github.run_attempt \}\}/);
+  assert.ok(qa.indexOf('Restore encrypted checkpoint without retaining its key') < qa.indexOf('Checkout immutable application source'));
+  assert.ok(qa.indexOf('Restore encrypted checkpoint without retaining its key') < qa.indexOf('Install frozen QA dependencies'));
+  assert.ok(qa.indexOf('Restore encrypted checkpoint without retaining its key') < qa.indexOf('Verify unchanged compilation inputs and selected QA contracts'));
+  assert.ok(qa.indexOf('Restore encrypted checkpoint without retaining its key') < qa.indexOf('Execute complete native QA without compilation'));
+  assert.ok(qa.indexOf('Execute complete native QA without compilation') < qa.indexOf('Audit final candidate files before upload'));
+  assert.ok(qa.indexOf('Audit final candidate files before upload') < qa.indexOf('Upload privacy-checked candidate artifacts only'));
+  assert.doesNotMatch(qa.slice(qa.indexOf('Upload privacy-checked candidate artifacts only'), qa.indexOf('Encrypt private recheck diagnostics')), /always\(\)|continue-on-error|UNQUALIFIED/);
+});
+
+test('the real replay CLI clears credentials before importing and executing its first installer adapter', async t => {
+  const target = `${process.platform}-${process.arch}`;
+  if (!['darwin-arm64', 'darwin-x64', 'linux-x64', 'win32-x64'].includes(target)) return t.skip('Unsupported native fixture host');
+  const root = mkdtempSync(path.join(os.tmpdir(), 'reader-first-adapter-env-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const source = path.join(root, 'source'), reader = path.join(source, 'apps/reader');
+  mkdirSync(path.join(reader, 'scripts'), { recursive: true });
+  mkdirSync(path.join(reader, 'node_modules'));
+  writeFileSync(path.join(reader, 'package.json'), '{"version":"1.2.3"}');
+  writeFileSync(path.join(reader, 'scripts/desktop-installer-target.mjs'), `
+    import assert from 'node:assert/strict';
+    import {execFileSync} from 'node:child_process';
+    import {mkdirSync,writeFileSync,rmSync} from 'node:fs';
+    import path from 'node:path';
+    for(const key of ['GITHUB_TOKEN','GH_TOKEN','READER_CHECKPOINT_PRIVATE_KEY','GITHUB_ENV','GITHUB_PATH','BASH_ENV'])assert.equal(process.env[key],undefined);
+    export function requireDisposableHost(){}
+    export function verifiedInstallerArtifacts(){return {};}
+    export async function createInstallerTarget(_directory,root){
+      const app=path.join(root,'installed');
+      const executable=process.platform==='darwin'?path.join(app,'Contents/MacOS/Reader'):path.join(app,process.platform==='win32'?'Reader.exe':'reader');
+      return {executable,install:async()=>{
+        execFileSync(process.execPath,['-e',\`const a=require('node:assert/strict');for(const key of ['GITHUB_TOKEN','GH_TOKEN','READER_CHECKPOINT_PRIVATE_KEY','GITHUB_ENV','GITHUB_PATH','BASH_ENV'])a.equal(process.env[key],undefined);require('node:fs').writeFileSync(process.env.AUTHORED_ENV_PROOF,'adapter import and initial installer child clean');\`],{stdio:'ignore'});
+        mkdirSync(path.dirname(executable),{recursive:true});writeFileSync(executable,'authored inert executable');
+      },remove:async()=>rmSync(app,{recursive:true}),cleanup:async()=>{}};
+    }
+  `);
+  const git = (...args) => execFileSync('git', ['-C', source, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init'); git('config', 'user.email', 'fixture@example.invalid'); git('config', 'user.name', 'Authored Fixture');
+  git('add', '.'); git('commit', '-m', 'authored adapter environment fixture');
+  const sourceRef = git('rev-parse', 'HEAD').trim();
+  const input = path.join(root, 'input'); mkdirSync(input);
+  const platform = process.platform, arch = process.arch, stem = `Reader-1.2.3-${platform === 'darwin' ? 'mac' : platform === 'win32' ? 'win' : 'linux'}-${arch}-core`;
+  const names = platform === 'darwin' ? [`${stem}.dmg`, `${stem}.zip`] : platform === 'win32' ? [`${stem}-setup.exe`, `${stem}-portable.exe`] : [`${stem}.AppImage`, `${stem}.deb`];
+  names.push(`desktop-core-${platform}-${arch}${platform === 'darwin' ? '-mac' : platform === 'linux' ? '-linux' : ''}.yml`);
+  const files = names.map(name => { const bytes = Buffer.from('authored inert installer '+name); writeFileSync(path.join(input,name),bytes); return { name,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex') }; });
+  writeFileSync(path.join(input,'desktop-artifacts.json'),JSON.stringify({schemaVersion:1,version:'1.2.3',profile:'core',platform,arch,signing:'not-verified',artifacts:files}));
+  writeFileSync(path.join(input,'SHA256SUMS'),files.map(f=>`${f.sha256}  ${f.name}\n`).join(''));
+  const keys = generateKeyPairSync('rsa',{modulusLength:2048});
+  const binding = {sourceRef,qaSourceRef:sourceRef,workflowSha:'a'.repeat(40),run:123,attempt:1,target,buildOutcome:'success',includeRuntime:false,enableUpdates:false};
+  const encrypted=path.join(root,'encrypted'), sealed=await retainCandidate(input,encrypted,{binding,publicKey:keys.publicKey});
+  const candidate=path.join(reader,'release/core',target);mkdirSync(path.dirname(candidate),{recursive:true});
+  const expected={binding,receiptSha256:sealed.receiptSha256};
+  await restoreCandidate(encrypted,candidate,{...expected,privateKey:keys.privateKey});
+  const expectedFile=path.join(root,'expected.json');writeFileSync(expectedFile,JSON.stringify(expected));
+  const proof=path.join(root,'env-proof');
+  const result=spawnSync(process.execPath,[fileURLToPath(new URL('./recheck-candidate.mjs',import.meta.url)),'--source',source,'--expected',expectedFile,'--output',path.join(root,'result'),'--baseline-rebuild'],{encoding:'utf8',env:{...process.env,AUTHORED_ENV_PROOF:proof,GITHUB_TOKEN:'authored-read-token',GH_TOKEN:'authored-second-token',READER_CHECKPOINT_PRIVATE_KEY:'authored-key',GITHUB_ENV:path.join(root,'command-env'),GITHUB_PATH:path.join(root,'command-path'),BASH_ENV:path.join(root,'shell-init')}});
+  // The inert package deliberately cannot pass ASAR audit; the initial adapter
+  // import/materialization must nevertheless have used the production clean env.
+  assert.equal(result.status,1);
+  assert.equal(readFileSync(proof,'utf8'),'adapter import and initial installer child clean');
+  const saved=JSON.parse(readFileSync(path.join(root,'result/result.json')));
+  assert.equal(saved.tasks[0].id,'materialize');assert.equal(saved.tasks[0].status,'PASS');
+  assert.equal(saved.status,'FAIL');assert.equal(saved.qualification,'UNQUALIFIED');
 });

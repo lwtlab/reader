@@ -197,7 +197,7 @@ test('online attempt mismatch and partial pagination cannot become qualified rep
 
 test('automatic terminal report uses trusted main tooling with read-only metadata permissions', () => {
   const workflow = readFileSync(new URL('../.github/workflows/desktop-status.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /workflows: \[Desktop candidate packages\]/);
+  assert.match(workflow, /workflows: \[Desktop candidate packages, Desktop candidate compilation, Desktop candidate cloud QA\]/);
   assert.match(workflow, /types: \[completed\]/);
   assert.match(workflow, /branches: \[main\]/);
   assert.match(workflow, /contents: read/);
@@ -206,4 +206,25 @@ test('automatic terminal report uses trusted main tooling with read-only metadat
   assert.match(workflow, /--run "\$SOURCE_RUN" --attempt "\$SOURCE_ATTEMPT"/);
   assert.match(workflow, /retention-days: 7/);
   assert.doesNotMatch(workflow, /secrets\.|PRIVATE_SOURCE|pull_request_target|: write|workflow_run\.head_sha/);
+});
+
+test('compilation and cloud QA remain distinct terminal phases and bind attempt artifact names', () => {
+  const compile = fixture(); compile.jobs.jobs[0].name = 'compile-win32-x64';
+  compile.jobs.jobs[0].steps = compile.jobs.jobs[0].steps.filter(s => s.number <= 5);
+  artifact(compile, 'reader-win32-x64-unqualified-checkpoint-2');
+  const a = releaseStatus(compile, { now });
+  assert.equal(a.phase, 'compilation'); assert.equal(a.targets[2].status, 'PASS');
+  assert.equal(a.targets[2].stages.upload.status, 'NOT_RUN');
+  assert.equal(a.targets[2].artifacts[0].kind, 'encrypted-unqualified');
+  const qa = fixture(); qa.run.path = '.github/workflows/desktop-recheck.yml'; qa.run.event = 'workflow_run';
+  const names = ['Verify checkpoint identity and encrypted archive', 'Restore encrypted checkpoint without retaining its key',
+    'Execute complete native QA without compilation', 'Audit final candidate files before upload', 'Upload privacy-checked candidate artifacts only'];
+  qa.jobs.jobs[0].steps = names.map((name, i) => ({ name, number: i + 1, status: 'completed', conclusion: 'success', started_at: start, completed_at: end }));
+  artifact(qa, 'reader-win32-x64-candidate-2');
+  const b = releaseStatus(qa, { now });
+  assert.equal(b.phase, 'cloud-qa'); assert.equal(b.targets[2].status, 'PASS');
+  assert.equal(b.targets[2].stages.compilation.status, 'NOT_RUN');
+  assert.equal(b.targets[2].artifacts[0].qualification, 'NOT_VERIFIED');
+  qa.jobs.jobs[0].steps[1].conclusion = 'skipped';
+  assert.equal(releaseStatus(qa, { now }).targets[2].status, 'INCOMPLETE');
 });

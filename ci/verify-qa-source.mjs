@@ -112,6 +112,11 @@ function sharedDependencies(binding) {
   return locations;
 }
 
+/** Reuse only the already verified link created by this isolated cloud job. */
+export function verifyQaDependencies(options) {
+  return sharedDependencies(verifyQaSource(options));
+}
+
 /** Execute the fixed application-owned Vitest entry in QA cwd, under private-step logging. */
 export function runHostContracts(options, vitest, args) {
   const binding = verifyQaSource(options);

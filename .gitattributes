@@ -1,0 +1,11 @@
+# Executable CI contracts and lock digests must survive a native Windows checkout.
+*.mjs text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.sh text eol=lf
+*.cmake text eol=lf
+*.mod text eol=lf
+*.sum text eol=lf
+*.pem text eol=lf

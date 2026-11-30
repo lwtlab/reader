@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { decryptLog, encryptLog } from './log-crypto.mjs';
-import { retainCandidate, restoreCandidate, verifyRestoredCandidate } from './retain-candidate.mjs';
+import { retainCandidate, restoreCandidate, verifyRestoredCandidate, validateRetentionReceipt, validateRetentionBinding } from './retain-candidate.mjs';
 
 const recipient = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -36,7 +36,7 @@ function fixture(t, target = 'linux-x64') {
   mkdirSync(path.join(input, 'linux-unpacked')); writeFileSync(path.join(input, 'linux-unpacked', 'private-source.txt'), 'SYNTHETIC-NOT-RETAINED');
   writeFileSync(path.join(input, 'do-not-retain.log'), 'SYNTHETIC-NOT-RETAINED');
   return { root, input, retained, output, index, save, binding: { ...binding, target },
-    async seal() { return retainCandidate(input, retained, { binding: this.binding, publicKey: recipient.publicKey }); },
+    async seal(options = {}) { return retainCandidate(input, retained, { binding: this.binding, publicKey: recipient.publicKey, ...options }); },
     async restore(receipt, overrides = {}) { return restoreCandidate(retained, output, { binding: this.binding, privateKey: recipient.privateKey, ...receipt, ...overrides }); } };
 }
 for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64']) {
@@ -159,13 +159,13 @@ test('real sealing CLI reads the exact CI binding and emits only bounded unquali
   const f = fixture(t);
   const env = { ...process.env, SOURCE_REF: f.binding.sourceRef, QA_SOURCE_REF: f.binding.qaSourceRef,
     GITHUB_SHA: f.binding.workflowSha, GITHUB_RUN_ID: String(f.binding.run), GITHUB_RUN_ATTEMPT: String(f.binding.attempt),
-    BUILD_TARGET: f.binding.target, BUILD_OUTCOME: 'success', READER_INCLUDE_RUNTIME: 'true', READER_ENABLE_UPDATES: 'true' };
+    BUILD_TARGET: f.binding.target, BUILD_OUTCOME: 'success', READER_INCLUDE_RUNTIME: 'true', READER_ENABLE_UPDATES: 'true', READER_VERIFY_UPGRADE: 'true' };
   const result = spawnSync(process.execPath, [fileURLToPath(new URL('./retain-candidate.mjs', import.meta.url)), 'seal', f.input, f.retained],
     { env, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout); assert.equal(output.status, 'UNQUALIFIED'); assert.equal(output.files, 7);
   assert.match(output.receiptSha256, /^[a-f0-9]{64}$/);
-  assert.deepEqual(JSON.parse(readFileSync(path.join(f.retained, 'retention.json'))).binding, f.binding);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(f.retained, 'retention.json'))).binding, { ...f.binding, verifyUpgrade: true });
   assert.doesNotMatch(result.stdout + result.stderr, /AUTHORED-PRIVATE|SYNTHETIC-NOT-RETAINED/);
 });
 
@@ -186,4 +186,95 @@ test('restored provenance remains valid before and after installer materializati
   // This checks the real provenance interfaces; the stubbed native assertions above are no acceptance receipt.
   assert.deepEqual(await verifyRestoredCandidate(f.output, expected), f.binding);
   assert.equal(JSON.parse(readFileSync(path.join(f.output, 'UNQUALIFIED.json'))).status, 'UNQUALIFIED');
+});
+
+
+const cloudRecipient = generateKeyPairSync('rsa', { modulusLength: 2048 });
+for (const verifyUpgrade of [true, false]) {
+  test(`dual-recipient checkpoint retains exact upgrade policy ${verifyUpgrade} for both independent recipients`, async t => {
+    const f = fixture(t); f.binding.verifyUpgrade = verifyUpgrade;
+    const sealed = await f.seal({ cloudPublicKey: cloudRecipient.publicKey });
+    const receipt = JSON.parse(readFileSync(path.join(f.retained, 'retention.json')));
+    assert.equal(receipt.schemaVersion, 2);
+    assert.equal(validateRetentionReceipt(receipt, { requireCloud: true }), receipt);
+    assert.equal(receipt.binding.verifyUpgrade, verifyUpgrade);
+    assert.match(receipt.cloudIndexSha256, /^[a-f0-9]{64}$/);
+    const indexes = ['index.enc.json', 'cloud-index.enc.json'].map((name, i) => JSON.parse(decryptLog(
+      JSON.parse(readFileSync(path.join(f.retained, name))), i ? cloudRecipient.privateKey : recipient.privateKey)));
+    assert.deepEqual(indexes[0], indexes[1], 'Both wrappers must contain the same original file keys and byte identities');
+    const expected = { binding: f.binding, receiptSha256: sealed.receiptSha256 };
+    for (const [name, recipientName, key] of [['maintainer-output', 'maintainer', recipient.privateKey], ['cloud-output', 'cloud', cloudRecipient.privateKey]]) {
+      const output = path.join(f.root, name);
+      const result = await restoreCandidate(f.retained, output, { ...expected, recipient: recipientName, privateKey: key });
+      assert.equal(result.status, 'UNQUALIFIED');
+      assert.deepEqual(await verifyRestoredCandidate(output, expected), f.binding);
+      for (const file of f.index.artifacts) assert.deepEqual(readFileSync(path.join(output, file.name)), readFileSync(path.join(f.input, file.name)));
+    }
+    await assert.rejects(f.restore(expected, { recipient: 'cloud' }));
+    assert.equal(existsSync(f.output), false, 'A maintainer key cannot decrypt the cloud recipient');
+    await assert.rejects(f.restore(expected, { recipient: 'maintainer', privateKey: cloudRecipient.privateKey }));
+  });
+}
+
+test('schema and closed receipt reject downgrade, missing policy, extra fields and unsupported cloud access', async t => {
+  const legacy = fixture(t), sealed = await legacy.seal();
+  await assert.rejects(legacy.restore({ receiptSha256: sealed.receiptSha256 }, { recipient: 'cloud' }));
+  const receipt = JSON.parse(readFileSync(path.join(legacy.retained, 'retention.json')));
+  for (const change of [r => r.schemaVersion = 3, r => r.extra = true, r => r.binding.verifyUpgrade = true,
+    r => r.payloads[0].bytes = 5 * 1024 ** 3, r => r.payloads[0].name = '../payload.bin']) {
+    const changed = structuredClone(receipt); change(changed); assert.throws(() => validateRetentionReceipt(changed));
+  }
+  const missingPolicy = fixture(t); await assert.rejects(missingPolicy.seal({ cloudPublicKey: cloudRecipient.publicKey }));
+  const noCloud = fixture(t); noCloud.binding.verifyUpgrade = true; await assert.rejects(noCloud.seal());
+  assert.throws(() => validateRetentionBinding({ ...binding, verifyUpgrade: 'false' }));
+});
+
+test('each dual wrapper is hash-bound even when restoring through the other recipient', async t => {
+  for (const name of ['index.enc.json', 'cloud-index.enc.json']) {
+    const f = fixture(t); f.binding.verifyUpgrade = true;
+    const sealed = await f.seal({ cloudPublicKey: cloudRecipient.publicKey });
+    const filename = path.join(f.retained, name), bytes = readFileSync(filename); bytes[10] ^= 1; writeFileSync(filename, bytes);
+    await assert.rejects(f.restore({ receiptSha256: sealed.receiptSha256 }));
+    await assert.rejects(f.restore({ receiptSha256: sealed.receiptSha256 }, { recipient: 'cloud', privateKey: cloudRecipient.privateKey }));
+    assert.equal(existsSync(f.output), false);
+  }
+});
+
+test('cloud CLI consumes only its step environment key and never prints or writes private key material', async t => {
+  const f = fixture(t); f.binding.verifyUpgrade = true;
+  const sealed = await f.seal({ cloudPublicKey: cloudRecipient.publicKey });
+  const expected = { binding: f.binding, receiptSha256: sealed.receiptSha256 }, expectedFile = path.join(f.root, 'expected.json');
+  writeFileSync(expectedFile, JSON.stringify(expected));
+  const key = cloudRecipient.privateKey.export({ format: 'pem', type: 'pkcs8' });
+  const args = [fileURLToPath(new URL('./retain-candidate.mjs', import.meta.url)), 'restore-cloud', f.retained, f.output, expectedFile];
+  for (const privateKey of [undefined, recipient.privateKey.export({ format: 'pem', type: 'pkcs8' })]) {
+    const env = { ...process.env }; delete env.READER_CHECKPOINT_PRIVATE_KEY;
+    if (privateKey) env.READER_CHECKPOINT_PRIVATE_KEY = privateKey;
+    const result = spawnSync(process.execPath, args, { env, encoding: 'utf8' });
+    assert.equal(result.status, 1); assert.equal(existsSync(f.output), false);
+    assert.doesNotMatch(result.stdout + result.stderr, /PRIVATE KEY|AUTHORED-PRIVATE/);
+  }
+  const result = spawnSync(process.execPath, args, { env: { ...process.env, READER_CHECKPOINT_PRIVATE_KEY: key }, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).status, 'UNQUALIFIED');
+  assert.doesNotMatch(result.stdout + result.stderr, /PRIVATE KEY|AUTHORED-PRIVATE/);
+  assert.deepEqual(await verifyRestoredCandidate(f.output, expected), f.binding);
+  for (const name of readdirSync(f.output)) assert.doesNotMatch(readFileSync(path.join(f.output, name)).toString(), /PRIVATE KEY/);
+});
+
+test('production seal refuses missing cloud public key or upgrade policy instead of silently emitting legacy bytes', t => {
+  const f = fixture(t), copiedTool = path.join(f.root, 'tool'); mkdirSync(copiedTool);
+  for (const name of ['retain-candidate.mjs', 'log-crypto.mjs', 'build-logs-public.pem']) {
+    writeFileSync(path.join(copiedTool, name), readFileSync(new URL(name, import.meta.url)));
+  }
+  const env = { ...process.env, SOURCE_REF: f.binding.sourceRef, QA_SOURCE_REF: f.binding.qaSourceRef,
+    GITHUB_SHA: f.binding.workflowSha, GITHUB_RUN_ID: String(f.binding.run), GITHUB_RUN_ATTEMPT: String(f.binding.attempt),
+    BUILD_TARGET: f.binding.target, BUILD_OUTCOME: 'success', READER_INCLUDE_RUNTIME: 'true', READER_ENABLE_UPDATES: 'true', READER_VERIFY_UPGRADE: 'false' };
+  // The tool copy intentionally has no cloud public key; no v1 fallback is allowed.
+  const missingKey = spawnSync(process.execPath, [realpathSync(path.join(copiedTool, 'retain-candidate.mjs')), 'seal', f.input, f.retained], { env, encoding: 'utf8' });
+  assert.equal(missingKey.status, 1); assert.equal(existsSync(f.retained), false);
+  delete env.READER_VERIFY_UPGRADE;
+  const missingPolicy = spawnSync(process.execPath, [fileURLToPath(new URL('./retain-candidate.mjs', import.meta.url)), 'seal', f.input, f.retained], { env, encoding: 'utf8' });
+  assert.equal(missingPolicy.status, 1); assert.equal(existsSync(f.retained), false);
+  assert.doesNotMatch(missingKey.stdout + missingKey.stderr + missingPolicy.stdout + missingPolicy.stderr, /PRIVATE KEY|AUTHORED-PRIVATE/);
 });

@@ -7,15 +7,72 @@ runs:
       with:
         go-version: '1.25.0'
         cache: false
+    - id: tool-paths
+      shell: bash
+      run: node ci/privacy-tools-cache.mjs paths
+    - id: tool-cache
+      uses: actions/cache/restore@v4
+      continue-on-error: true
+      with:
+        # Public module/build/download caches only. Never cache the installed
+        # scanner, node_modules, private source, model weights or app outputs.
+        path: |
+          ${{ steps.tool-paths.outputs.cache_root }}/go-mod
+          ${{ steps.tool-paths.outputs.cache_root }}/go-build
+          ${{ steps.tool-paths.outputs.cache_root }}/npm/_cacache
+        key: ${{ steps.tool-paths.outputs.key }}
+        enableCrossOsArchive: false
     - shell: bash
+      env:
+        TOOL_CACHE: ${{ steps.tool-paths.outputs.cache_root }}
+        TOOL_INSTALL: ${{ steps.tool-paths.outputs.install_root }}
+        GOTOOLCHAIN: local
+        GOWORK: 'off'
+        GOFLAGS: ''
+        GOSUMDB: sum.golang.org
+        GOPROXY: https://proxy.golang.org,direct
+        GONOSUMDB: ''
+        GOPRIVATE: ''
+        CGO_ENABLED: '0'
       run: |
-        go install -ldflags "-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1" github.com/zricethezav/gitleaks/v8@v8.30.1
-        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-        npm install --prefix "$RUNNER_TEMP/privacy-tools" --ignore-scripts --no-audit --no-fund @electron/asar@3.4.1
-        echo "READER_PRIVACY_TOOLS=$RUNNER_TEMP/privacy-tools" >> "$GITHUB_ENV"
-        echo "PRIVACY_TEST_TOOLS=$RUNNER_TEMP/privacy-tools" >> "$GITHUB_ENV"
-    - shell: bash
-      run: test "$(gitleaks version)" = '8.30.1'
+        test "$(go env GOVERSION)" = 'go1.25.0'
+        # Refuse an existing installation. A cache hit only restores the separate
+        # download/build roots; every job creates a fresh installed tool set.
+        mkdir "$TOOL_INSTALL"
+        mkdir -p "$TOOL_INSTALL/bin" "$TOOL_INSTALL/go-check" "$TOOL_CACHE"
+        cp ci/privacy-tools/package.json ci/privacy-tools/package-lock.json "$TOOL_INSTALL/"
+        cp ci/privacy-tools/go.mod ci/privacy-tools/go.sum "$TOOL_INSTALL/go-check/"
+        export GOBIN="$TOOL_INSTALL/bin"
+        export GOMODCACHE="$TOOL_CACHE/go-mod"
+        export GOCACHE="$TOOL_CACHE/go-build"
+        (
+          cd "$TOOL_INSTALL/go-check"
+          go mod download all
+        )
+        node ci/privacy-tools-cache.mjs verify-modules "$TOOL_INSTALL/go-check"
+        cmp ci/privacy-tools/go.mod "$TOOL_INSTALL/go-check/go.mod"
+        cmp ci/privacy-tools/go.sum "$TOOL_INSTALL/go-check/go.sum"
+        (
+          cd "$TOOL_INSTALL/go-check"
+          # The fixed require and sum bind v8.30.1. Installing from this locked
+          # context avoids @version's extra latest/deprecation network lookup.
+          go install -mod=readonly -trimpath -ldflags "-X=github.com/zricethezav/gitleaks/v8/version.Version=8.30.1" github.com/zricethezav/gitleaks/v8
+        )
+        npm ci --prefix "$TOOL_INSTALL" --cache "$TOOL_CACHE/npm" --ignore-scripts --no-audit --no-fund
+        node ci/privacy-tools-cache.mjs verify "$TOOL_INSTALL"
+        echo "$TOOL_INSTALL/bin" >> "$GITHUB_PATH"
+        echo "READER_PRIVACY_TOOLS=$TOOL_INSTALL" >> "$GITHUB_ENV"
+        echo "PRIVACY_TEST_TOOLS=$TOOL_INSTALL" >> "$GITHUB_ENV"
+    - uses: actions/cache/save@v4
+      continue-on-error: true
+      # Save validated public preparation now, even if later application QA fails.
+      if: steps.tool-cache.outputs.cache-hit != 'true'
+      with:
+        path: |
+          ${{ steps.tool-paths.outputs.cache_root }}/go-mod
+          ${{ steps.tool-paths.outputs.cache_root }}/go-build
+          ${{ steps.tool-paths.outputs.cache_root }}/npm/_cacache
+        key: ${{ steps.tool-paths.outputs.key }}
     - if: runner.os == 'macOS'
       shell: bash
       run: HOMEBREW_NO_AUTO_UPDATE=1 brew install sevenzip squashfs

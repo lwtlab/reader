@@ -1,0 +1,9 @@
+{
+  "name": "reader-public-privacy-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build-only public CI ASAR reader; never shipped with the application",
+  "dependencies": {
+    "@electron/asar": "3.4.1"
+  }
+}
