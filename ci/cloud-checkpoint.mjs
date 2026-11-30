@@ -149,8 +149,8 @@ export async function prepareCheckpoint({ runId, attempt, target, output, qaRef 
   return state;
 }
 
-export async function importQualified(target, output, { get = githubJson, download = downloadCandidateArchive } = {}) {
-  const approved = imports[target]; assert.ok(approved);
+export async function importQualified(target, output, { get = githubJson, download = downloadCandidateArchive, approved = imports[target] } = {}) {
+  assert.ok(approved);
   const approvedRun = `actions/runs/${approved.run_id}${approved.producer_kind ? `/attempts/${approved.attempt}` : ''}`;
   const [run, artifact, jobs] = await Promise.all([
     get(approvedRun), get(`actions/artifacts/${approved.artifact_id}`),
@@ -163,8 +163,10 @@ export async function importQualified(target, output, { get = githubJson, downlo
   verifyBaseline(target, run, artifact, jobs, { [target]: candidateApproval }, origin);
   const job = jobs.find(j => j.name === target);
   if (!approved.producer_kind) {
-    assert.equal(job.steps.find(s => /Verify actual (?:Linux )?installer version upgrade/.test(s.name))?.conclusion,
-      approved.verify_upgrade ? 'success' : 'skipped');
+    const name = target === 'linux-x64' ? 'Verify actual Linux installer version upgrade' : 'Verify actual installer version upgrade';
+    const steps = job.steps.filter(step => step.name === name);
+    assert.equal(steps.length, 1, 'Historical target upgrade step is missing or ambiguous');
+    assert.equal(steps[0].conclusion, approved.verify_upgrade ? 'success' : 'skipped');
   }
   mkdirSync(output, { mode: 0o700 });
   await download(artifact, path.join(output, 'original.zip'));

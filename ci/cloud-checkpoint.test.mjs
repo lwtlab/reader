@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { checkpointArtifact, CLOUD_QA_CONTRACT, prepareCheckpoint, qualifyCandidate, revalidateQualificationInput, selectCheckpoints } from './cloud-checkpoint.mjs';
+import { checkpointArtifact, CLOUD_QA_CONTRACT, importQualified, prepareCheckpoint, qualifyCandidate, revalidateQualificationInput, selectCheckpoints } from './cloud-checkpoint.mjs';
 import { retainCandidate, restoreCandidate } from './retain-candidate.mjs';
 import { recheckPlan } from './recheck-candidate.mjs';
 import { linkQaDependencies } from './verify-qa-source.mjs';
@@ -341,3 +341,42 @@ test('post-QA imported approval cannot be edited or replaced in the local state'
     await assert.rejects(f.revalidate({ state }));
   }
 });
+
+for (const target of ['linux-x64', 'win32-x64', 'darwin-arm64']) {
+  test(`historical ${target} import verifies its actual target upgrade gate, not the other skipped platform step`, async t => {
+    const f = await fixture(t, { target });
+    const originalZip = path.join(f.root, 'qualified.zip'); zip(f.original, originalZip);
+    const artifact = { ...f.artifact, name: `reader-${target}-candidate`, digest: `sha256:${hash(readFileSync(originalZip))}`,
+      size_in_bytes: readFileSync(originalZip).length };
+    const approved = { run_id: RUN, artifact_id: artifact.id, artifact_name: artifact.name, archive_digest: artifact.digest,
+      source_ref: f.sourceRef, workflow_ref: WORKFLOW, verify_upgrade: true };
+    const upgradeName = target === 'linux-x64' ? 'Verify actual Linux installer version upgrade' : 'Verify actual installer version upgrade';
+    const otherName = target === 'linux-x64' ? 'Verify actual installer version upgrade' : 'Verify actual Linux installer version upgrade';
+    const job = { ...f.jobs[0], name: target, steps: [
+      { name: otherName, number: 1, conclusion: 'skipped' },
+      { name: upgradeName, number: 2, conclusion: 'success' },
+      { name: 'Audit final candidate files before upload', number: 3, conclusion: 'success' },
+      { name: 'Upload privacy-checked candidate artifacts only', number: 4, conclusion: 'success' },
+    ] };
+    const run = { ...f.run, path: '.github/workflows/desktop-candidates.yml' };
+    const get = async endpoint => {
+      if (endpoint === `actions/runs/${RUN}`) return run;
+      if (endpoint === `actions/artifacts/${artifact.id}`) return artifact;
+      if (endpoint === `actions/runs/${RUN}/jobs?per_page=100&page=1`) return { total_count: 1, jobs: [job] };
+      throw Error('Unexpected historical import authority');
+    };
+    const downloads = [];
+    const download = async (metadata, output) => { downloads.push(metadata.id); copyFileSync(originalZip, output); };
+    const output = path.join(f.root, 'imported-historical');
+    assert.deepEqual(await importQualified(target, output, { get, download, approved }), approved);
+    assert.ok(existsSync(path.join(output, 'candidate/desktop-artifacts.json')));
+    assert.deepEqual(downloads, [artifact.id]);
+    for (const conclusion of ['skipped', 'failure']) {
+      job.steps[1].conclusion = conclusion;
+      await assert.rejects(importQualified(target, path.join(f.root, `rejected-${conclusion}`), { get, download, approved }));
+    }
+    job.steps[1].conclusion = 'success'; job.steps.push({ ...job.steps[1] });
+    await assert.rejects(importQualified(target, path.join(f.root, 'ambiguous'), { get, download, approved }));
+    assert.deepEqual(downloads, [artifact.id], 'Invalid target upgrade gates must fail before downloading bytes');
+  });
+}
