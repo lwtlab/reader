@@ -168,6 +168,48 @@ jobs:
             components/add-content/AddContentDialog.test.tsx embed/app/routes/profile-route.test.tsx \
             lib/articles/part-store-read-errors.test.ts lib/articles/part-store-corruption.test.ts lib/articles/part-store-durable.test.ts scripts/desktop-storage-probe.test.ts lib/articles/part-store.test.ts lib/books/list.test.ts \
             app/api/articles/[slug]/route.test.ts app/api/articles/[slug]/parts/[partId]/route.test.ts
+      - name: Check native file read denial controls
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          READER_CREDENTIAL_FREE_SOURCE: '1'
+        run: node ci/private-step.mjs read-controls source/apps/reader node scripts/verify-desktop-read-access.mjs
+      - name: Check native file read denial controls on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          READER_CREDENTIAL_FREE_SOURCE: '1'
+        run: |
+          $env:PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+          node ci/private-step.mjs read-controls source/apps/reader node scripts/verify-desktop-read-access.mjs
+      - name: Validate native storage volume controls
+        if: runner.os != 'Windows'
+        shell: bash
+        timeout-minutes: 3
+        env:
+          READER_CREDENTIAL_FREE_SOURCE: '1'
+          READER_INSTALLER_TEST_DISPOSABLE: '1'
+          SOURCE_REF: ${{ steps.checkpoint.outputs.source }}
+          QA_SOURCE_REF: ${{ steps.checkpoint.outputs.qa }}
+        run: |
+          args=(--source "$GITHUB_WORKSPACE/source" --source-ref "$SOURCE_REF")
+          if [[ "$QA_SOURCE_REF" != "$SOURCE_REF" ]]; then args+=(--qa-source "$GITHUB_WORKSPACE/qa-source" --qa-ref "$QA_SOURCE_REF"); fi
+          node ci/private-step.mjs storage-controls source/apps/reader node ../../../ci/verify-qa-source.mjs run-storage-controls "${args[@]}"
+      - name: Validate native storage volume controls on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 3
+        env:
+          READER_CREDENTIAL_FREE_SOURCE: '1'
+          READER_INSTALLER_TEST_DISPOSABLE: '1'
+          SOURCE_REF: ${{ steps.checkpoint.outputs.source }}
+          QA_SOURCE_REF: ${{ steps.checkpoint.outputs.qa }}
+        run: |
+          $env:PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+          $qaArgs = @()
+          if ($env:QA_SOURCE_REF -ne $env:SOURCE_REF) { $qaArgs = @('--qa-source', (Join-Path $env:GITHUB_WORKSPACE 'qa-source'), '--qa-ref', $env:QA_SOURCE_REF) }
+          $sourceRoot = Join-Path $env:GITHUB_WORKSPACE 'source'
+          node ci/private-step.mjs storage-controls source/apps/reader node ../../../ci/verify-qa-source.mjs run-storage-controls --source $sourceRoot --source-ref $env:SOURCE_REF @qaArgs
       - name: Place restored bytes in the immutable application candidate path
         run: |
           mkdir -p source/apps/reader/release/core

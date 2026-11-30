@@ -1,0 +1,72 @@
+name: Fixed Windows storage control diagnosis
+run-name: Fixed original Windows storage diagnosis (no compilation)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        outer: [bash, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.outer }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Test fixed diagnostic orchestration
+        run: node --test ci/storage-control-diagnostic.test.mjs
+      - name: Verify original qualified producer and exact original ZIP
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node ci/storage-control-diagnostic.mjs prepare diagnostic-input
+      - name: Configure canonical Windows checkout
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+      - name: Checkout fixed original application source
+        uses: actions/checkout@v4
+        with:
+          repository: lwtlab/lwt-core
+          ref: 1226976f05d196fe9d158b41d38f6a7f8386a89c
+          path: source
+          ssh-key: ${{ secrets.PRIVATE_SOURCE_SSH_KEY }}
+          persist-credentials: false
+          submodules: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.2
+          package_json_file: source/apps/reader/package.json
+      - name: Install frozen original QA dependencies without credentials
+        timeout-minutes: 6
+        env:
+          READER_INSTALL_NETWORK: direct
+          READER_CREDENTIAL_FREE_SOURCE: '1'
+        run: node ci/private-step.mjs dependencies source/apps/reader bash --noprofile --norc scripts/install.sh --frozen-lockfile
+      - name: Execute original controls and storage API with actual native runtime probes
+        env:
+          READER_CREDENTIAL_FREE_SOURCE: '1'
+        run: node ci/private-step.mjs storage-diagnostic source node ../ci/storage-control-diagnostic.mjs run . ../diagnostic-result
+      - name: Encrypt private diagnostic output
+        if: always()
+        run: node ci/seal-log.mjs
+      - name: Upload encrypted diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-win32-x64-fixed-storage-diagnostic-${{ matrix.outer }}-${{ github.run_attempt }}
+          retention-days: 3
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/reader-private-build.log.enc.json
