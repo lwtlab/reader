@@ -72,6 +72,12 @@ jobs:
       run:
         shell: ${{ matrix.id == 'win32-x64' && 'pwsh' || 'bash' }}
     steps:
+      - name: Configure canonical Windows checkout
+        shell: bash
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
@@ -107,12 +113,6 @@ jobs:
           READER_CHECKPOINT_PRIVATE_KEY: ${{ secrets.DESKTOP_CHECKPOINT_PRIVATE_KEY }}
         run: |
           node ci/retain-candidate.mjs restore-cloud cloud-state/encrypted cloud-state/restored cloud-state/expected.json
-      - name: Configure canonical Windows checkout
-        shell: bash
-        if: runner.os == 'Windows'
-        run: |
-          git config --global core.autocrlf false
-          git config --global core.eol lf
       - name: Checkout immutable application source
         uses: actions/checkout@v4
         with:
@@ -274,6 +274,11 @@ jobs:
         if: always()
         run: |
           if [[ -f cloud-state/qa-result/private-qa.log ]]; then cat cloud-state/qa-result/private-qa.log >> "$RUNNER_TEMP/reader-private-build.log"; fi
+          if [[ -f cloud-state/qa-result/result.json ]]; then
+            printf '\n--- reader-original-native-qa-result.json ---\n' >> "$RUNNER_TEMP/reader-private-build.log"
+            cat cloud-state/qa-result/result.json >> "$RUNNER_TEMP/reader-private-build.log"
+            printf '\n--- end reader-original-native-qa-result.json ---\n' >> "$RUNNER_TEMP/reader-private-build.log"
+          fi
           node ci/seal-log.mjs
       - name: Upload encrypted recheck diagnostics
         if: always()
