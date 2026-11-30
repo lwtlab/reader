@@ -1,0 +1,50 @@
+name: Desktop release stage status
+on:
+  workflow_run:
+    workflows: [Desktop candidate packages]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Original desktop candidate run ID (read-only summary)
+        required: true
+        type: string
+      attempt:
+        description: Exact attempt to summarize
+        required: true
+        default: '1'
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  status:
+    name: Desktop terminal stage summary
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Always use the trusted default branch, never code from the completed run.
+          ref: main
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+      - name: Summarize exact source run attempt without private log content
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id || inputs.run_id }}
+          SOURCE_ATTEMPT: ${{ github.event.workflow_run.run_attempt || inputs.attempt }}
+        run: |
+          node ci/release-status.mjs --run "$SOURCE_RUN" --attempt "$SOURCE_ATTEMPT" --output stage-status
+          cat stage-status/status.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload bounded terminal stage summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-desktop-stage-status
+          retention-days: 7
+          if-no-files-found: error
+          path: stage-status
