@@ -41,6 +41,1860 @@
       "rule": "developer-home",
       "source": "https://registry.npmjs.org/@opentelemetry/semantic-conventions/-/semantic-conventions-1.43.0.tgz",
       "reason": "Unmodified Apache-2.0 public semantic-convention documentation examples; official npm SHA-512 integrity and exact file bytes verified. Only developer-home is reviewed; other rules still apply."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-8d8ca8560a77",
+      "rule": "developer-home",
+      "sha256": "8d8ca8560a77d27cb992e1a8dac00933090b50758e47be7e60b1c6f8f70cfe14",
+      "suffix": "python/DLLs/_asyncio.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-90ff45860290",
+      "rule": "developer-home",
+      "sha256": "90ff458602906cad166bfe64999660fa1c68c861bebe320daac92f639a17cd7e",
+      "suffix": "python/DLLs/_bz2.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-5adf39830c2d",
+      "rule": "developer-home",
+      "sha256": "5adf39830c2d3b0459d5376aef2a45ccf5cf986afdb0911a60a898dde38f7bac",
+      "suffix": "python/DLLs/_ctypes.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-90947d1301cd",
+      "rule": "developer-home",
+      "sha256": "90947d1301cd2fa077b571856b279fb614e450303950685ae262dc17ff5b7dfc",
+      "suffix": "python/DLLs/_ctypes_test.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-2b314b131d7b",
+      "rule": "developer-home",
+      "sha256": "2b314b131d7bc9f00dd4671f4feee660a83ad44d5170996b5c44b53f14b08ab7",
+      "suffix": "python/DLLs/_decimal.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-24fcc6098296",
+      "rule": "developer-home",
+      "sha256": "24fcc6098296e9bd31728fd937a030b9502949c5e41a5384ff942631dd3c6dfb",
+      "suffix": "python/DLLs/_elementtree.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-27f24b4581fe",
+      "rule": "developer-home",
+      "sha256": "27f24b4581fe845dbef908305300adbb8018b9c9de05d180c3ec19e13125ef12",
+      "suffix": "python/DLLs/_hashlib.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-2e143b2b7020",
+      "rule": "developer-home",
+      "sha256": "2e143b2b70204d2a91ed4557074f884b9c481ed4047f09fa150132c2bf90a8c0",
+      "suffix": "python/DLLs/_lzma.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-d821daa9ee54",
+      "rule": "developer-home",
+      "sha256": "d821daa9ee5405938e7c63e276fdff4164b7fee0201d27739edb6ccae176362c",
+      "suffix": "python/DLLs/_multiprocessing.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-cee6c87bb47a",
+      "rule": "developer-home",
+      "sha256": "cee6c87bb47a982a86d11f5c84c9f947288351457af549c81c93b84732a416ae",
+      "suffix": "python/DLLs/_overlapped.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-78cf8df781d1",
+      "rule": "developer-home",
+      "sha256": "78cf8df781d15490764323036e3d06c766e12fd1697fd3d0db3a831bd4c22777",
+      "suffix": "python/DLLs/_queue.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-b2e5f018a187",
+      "rule": "developer-home",
+      "sha256": "b2e5f018a1871bbdcdc80f0af5026ff142359be03605ff481bfc47230cd05c0a",
+      "suffix": "python/DLLs/_socket.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-365dfe4b6532",
+      "rule": "developer-home",
+      "sha256": "365dfe4b6532381bbaac4951c630e2d087387fbb49967448ad8b8e8e74553093",
+      "suffix": "python/DLLs/_sqlite3.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-047553f56ecc",
+      "rule": "developer-home",
+      "sha256": "047553f56ecc1898859c0f916f60c2a48aa83ad63e8ee27e673925d408e0e33e",
+      "suffix": "python/DLLs/_ssl.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-75e0c591f4ad",
+      "rule": "developer-home",
+      "sha256": "75e0c591f4ad507d8a1cdbd6ec35ffc1cea582992f0eef11ec0d107dca439ff6",
+      "suffix": "python/DLLs/_testbuffer.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-bb126f6ca123",
+      "rule": "developer-home",
+      "sha256": "bb126f6ca123e8eb82926ba0b6a9ef23aa3cdfaf9955ad7172888be24075c06d",
+      "suffix": "python/DLLs/_testcapi.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-33103942e5ba",
+      "rule": "developer-home",
+      "sha256": "33103942e5bafb0267fc4446f1ef0482ef52a3dcab10b5ec5b7877e00e0bad1c",
+      "suffix": "python/DLLs/_testclinic.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f80267309567",
+      "rule": "developer-home",
+      "sha256": "f802673095676b0383a3cfd38b095f929ff839b14c4ba6fdbfc8f17714ff9d5b",
+      "suffix": "python/DLLs/_testclinic_limited.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-036f3a1e03e9",
+      "rule": "developer-home",
+      "sha256": "036f3a1e03e9a0c28ba48eb30194483abdee30591c360592da371c2c6f78493b",
+      "suffix": "python/DLLs/_testconsole.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-8fe5ec9e6ec6",
+      "rule": "developer-home",
+      "sha256": "8fe5ec9e6ec6cb23fdfaa3ee445024dda18567e94dc03bb6022f252d83c6aa9e",
+      "suffix": "python/DLLs/_testimportmultiple.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-e60c8ce6007e",
+      "rule": "developer-home",
+      "sha256": "e60c8ce6007e5e8ed97ede10b0ff3837db03aa11b948a08b1e5321c61af90143",
+      "suffix": "python/DLLs/_testinternalcapi.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-0dec05f77cce",
+      "rule": "developer-home",
+      "sha256": "0dec05f77cce448313d4a30e096e08de224489b0d9d3858f538a595537b40173",
+      "suffix": "python/DLLs/_testlimitedcapi.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-fbde57a18b20",
+      "rule": "developer-home",
+      "sha256": "fbde57a18b206511354c0b083bf890464cb3ce9f7fda0be415e985081960fc42",
+      "suffix": "python/DLLs/_testmultiphase.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-6da199a4c257",
+      "rule": "developer-home",
+      "sha256": "6da199a4c2570ec16f668cd0de42857437f7ff446cded15b6b62629a76c12c06",
+      "suffix": "python/DLLs/_testsinglephase.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f7b891acc5d1",
+      "rule": "developer-home",
+      "sha256": "f7b891acc5d19730477c488b8dbaeb287d09cd94eec9e7f982c170ebdd11c2e2",
+      "suffix": "python/DLLs/_tkinter.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-0cd9ab773eaa",
+      "rule": "developer-home",
+      "sha256": "0cd9ab773eaa36cc66007c71e5053f2b739615ab05ad709c53302bf76741a9ac",
+      "suffix": "python/DLLs/_uuid.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f770cf2160cf",
+      "rule": "developer-home",
+      "sha256": "f770cf2160cf94fbdc56eab12932af3a1ffd72a0639e579bc4f4c82ab87a9da5",
+      "suffix": "python/DLLs/_wmi.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f0c4247df5ec",
+      "rule": "developer-home",
+      "sha256": "f0c4247df5ece8d660eb0f55cfb840acb93e75f498fa9f7e1a4064a1a2bd7fb6",
+      "suffix": "python/DLLs/_zoneinfo.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-89f2241d3672",
+      "rule": "developer-home",
+      "sha256": "89f2241d367291136648d38c6abb6d33d8c647708601b0c12a8ce70bee0fc220",
+      "suffix": "python/DLLs/libcrypto-3-x64.dll",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-552da42ef316",
+      "rule": "developer-home",
+      "sha256": "552da42ef316dfe0cddc51535bb26ce0a0f1499a12765f6772fd4e6e0c2495bb",
+      "suffix": "python/DLLs/libffi-8.dll",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1945185f20c3",
+      "rule": "developer-home",
+      "sha256": "1945185f20c3e272ced8182ad0a7cb1f4538d77a696f3e3ff17e9f677b034682",
+      "suffix": "python/DLLs/libssl-3-x64.dll",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-5f15dc5fefae",
+      "rule": "developer-home",
+      "sha256": "5f15dc5fefae83eb7cabc747508d33f25e25c7c89f29fd26341bc647e6d28466",
+      "suffix": "python/DLLs/pyexpat.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-2cd4370eaec2",
+      "rule": "developer-home",
+      "sha256": "2cd4370eaec219eb45ae2f2ef518518f53a833132364295ac4706acfb88072f9",
+      "suffix": "python/DLLs/select.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-16d5b3dc370b",
+      "rule": "developer-home",
+      "sha256": "16d5b3dc370bdf49a8609b32a2b0fe7b1cc01f743fdbb825469dacced887ca4d",
+      "suffix": "python/DLLs/sqlite3.dll",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-6c6f4503c592",
+      "rule": "developer-home",
+      "sha256": "6c6f4503c592f72d6125ae61a38a3af7e6b9991d0f0aaee5bc42dd53d86e2770",
+      "suffix": "python/DLLs/unicodedata.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-54497b07d492",
+      "rule": "developer-home",
+      "sha256": "54497b07d492924830903ca1a094937b5a28dcfb69e11d68230b33334fc201e8",
+      "suffix": "python/DLLs/winsound.pyd",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f4feb6a0175a",
+      "rule": "developer-home",
+      "sha256": "f4feb6a0175a3c4f049e29e2fd313b91e0133dcdac6e29c6170bbef9a8c1d220",
+      "suffix": "python/Lib/__pycache__/__future__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-98dca98889e6",
+      "rule": "developer-home",
+      "sha256": "98dca98889e6bae3b65396c1c2a976f2d5d71eedabf3188ca26a6eb488151a2b",
+      "suffix": "python/Lib/__pycache__/_colorize.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ba410b692151",
+      "rule": "developer-home",
+      "sha256": "ba410b692151f6f07b3cdcb5f17ddac0a5a3137116f24435c38eccc03bc7d8c7",
+      "suffix": "python/Lib/__pycache__/_compat_pickle.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-4dc8264b8dfb",
+      "rule": "developer-home",
+      "sha256": "4dc8264b8dfba89f06b137045d59c4cd0cc358b4bb818042e57ebda4228ea655",
+      "suffix": "python/Lib/__pycache__/_compression.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-c33a085c07c8",
+      "rule": "developer-home",
+      "sha256": "c33a085c07c8738c67ddc7a929d07a7cca3c25fe72c0a6c670efd2e54fffbfa8",
+      "suffix": "python/Lib/__pycache__/_markupbase.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-563c64062bb8",
+      "rule": "developer-home",
+      "sha256": "563c64062bb81673a4e5310dbdd53854d00cc67a812ff8a7e40e2d0630e15158",
+      "suffix": "python/Lib/__pycache__/_opcode_metadata.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-eaa6c4d420a3",
+      "rule": "developer-home",
+      "sha256": "eaa6c4d420a387315101766a17fb6a4c9d153e1d2c38052ef1a33dee03facc95",
+      "suffix": "python/Lib/__pycache__/_weakrefset.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-6fb8cd71ad85",
+      "rule": "developer-home",
+      "sha256": "6fb8cd71ad851af0041691964658c8cb4f5178b03d0e2a1a3e10d1c633f7ee48",
+      "suffix": "python/Lib/__pycache__/ast.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-0bbf6036744e",
+      "rule": "developer-home",
+      "sha256": "0bbf6036744e781699446ff099439f5cb8c6f431ff7ddcf0e85344b8e6856738",
+      "suffix": "python/Lib/__pycache__/base64.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-073ac7b0694d",
+      "rule": "developer-home",
+      "sha256": "073ac7b0694d7889ef05d498c3c1db4b004aaf30b171055b93d335b1be18ecf7",
+      "suffix": "python/Lib/__pycache__/bisect.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-fdfe96750fa5",
+      "rule": "developer-home",
+      "sha256": "fdfe96750fa53b4b276f34e433ed714c5345725e0d870ad2361850ab32871663",
+      "suffix": "python/Lib/__pycache__/bz2.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-c1ae5e7a578b",
+      "rule": "developer-home",
+      "sha256": "c1ae5e7a578b20c31c5c4fce7b335f46491c43b4c35abf0a9e42a85542a7bf30",
+      "suffix": "python/Lib/__pycache__/calendar.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-fa3222f77200",
+      "rule": "developer-home",
+      "sha256": "fa3222f77200f6a152e95ca5f0bb8a259b1ed920210a919327dd14c4e822b5e3",
+      "suffix": "python/Lib/__pycache__/colorsys.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-b27aee6e3e81",
+      "rule": "developer-home",
+      "sha256": "b27aee6e3e8135370836f8887149a67d9c10d54229a936de9566d58c5248b53a",
+      "suffix": "python/Lib/__pycache__/compileall.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ecb180e49b21",
+      "rule": "developer-home",
+      "sha256": "ecb180e49b21b2f81682a9481f15583e3b98d935a7ae533adab2b7c97d16c9e6",
+      "suffix": "python/Lib/__pycache__/configparser.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f2c05ff57f65",
+      "rule": "developer-home",
+      "sha256": "f2c05ff57f653f1fada6fce592deaf1364f4c94d95c980a625d6fd163cc16a95",
+      "suffix": "python/Lib/__pycache__/contextlib.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-3bedbad6c930",
+      "rule": "developer-home",
+      "sha256": "3bedbad6c930d931d01826a926288311a7c8bbfcd2e0d1deee231ca688af4295",
+      "suffix": "python/Lib/__pycache__/contextvars.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-44c81c9af233",
+      "rule": "developer-home",
+      "sha256": "44c81c9af2339e6f69575f72f4c2dccb002b5c0f7ecbe95ea6d7b84bf770f32c",
+      "suffix": "python/Lib/__pycache__/copy.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-5ba767430b5b",
+      "rule": "developer-home",
+      "sha256": "5ba767430b5b8babdc2eb5e7b09e9c6c0312209c3e5c7776c499cd52ae077e8b",
+      "suffix": "python/Lib/__pycache__/copyreg.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-48db9919c90d",
+      "rule": "developer-home",
+      "sha256": "48db9919c90d8be1ec2304a91ff9ec7513e0b4e55e3c350c4acd50a337be51f5",
+      "suffix": "python/Lib/__pycache__/csv.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-e662ee24e495",
+      "rule": "developer-home",
+      "sha256": "e662ee24e495b0ab4005ad1ec668f06d88ff37382f7e5bb29784927db14157e6",
+      "suffix": "python/Lib/__pycache__/dataclasses.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-4f46adb539dc",
+      "rule": "developer-home",
+      "sha256": "4f46adb539dc5534795213341c893c2988cb917d1387950ea42e2955b40b1336",
+      "suffix": "python/Lib/__pycache__/datetime.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-02e4823e5490",
+      "rule": "developer-home",
+      "sha256": "02e4823e54907dfcc5ebe0c618bb4e3cab830aaab6529c64b31fd31b112f5a37",
+      "suffix": "python/Lib/__pycache__/decimal.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-23bd708e5f08",
+      "rule": "developer-home",
+      "sha256": "23bd708e5f08aa38d766f5e322a5c641c7f24e0f337d63c53763cd9633558f66",
+      "suffix": "python/Lib/__pycache__/difflib.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-7ed36a8f634a",
+      "rule": "developer-home",
+      "sha256": "7ed36a8f634ad839dcf892cc7188d3426ac1ff5e8d75aee0f241a44595df3234",
+      "suffix": "python/Lib/__pycache__/dis.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-65b270a3520e",
+      "rule": "developer-home",
+      "sha256": "65b270a3520e418113f37873dabf2592d34a14266b124d37d0ad1501468727d9",
+      "suffix": "python/Lib/__pycache__/enum.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-8b1edd68ff24",
+      "rule": "developer-home",
+      "sha256": "8b1edd68ff240effe4775f929e03a16b56477e863a9ab6d8e0959dd7d37f5fcb",
+      "suffix": "python/Lib/__pycache__/filecmp.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-76a0caa1af2d",
+      "rule": "developer-home",
+      "sha256": "76a0caa1af2d24f2e127d61714f55c312dc4e3dd156b54a1f6c57bfa7f7bff44",
+      "suffix": "python/Lib/__pycache__/fnmatch.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-844c0d75c38d",
+      "rule": "developer-home",
+      "sha256": "844c0d75c38d33b35f94de14aa72e11cba0c31d2b46890b88daee4cad09438c8",
+      "suffix": "python/Lib/__pycache__/fractions.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-a6c03d079b81",
+      "rule": "developer-home",
+      "sha256": "a6c03d079b81c65bb30e71d7409bdb577a3df5758d47bfeb55973d63c0e610b1",
+      "suffix": "python/Lib/__pycache__/functools.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-09f617e93d6e",
+      "rule": "developer-home",
+      "sha256": "09f617e93d6e8947fafda90457c1b037e522fdccf61162f44252bf4446d93415",
+      "suffix": "python/Lib/__pycache__/getpass.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f951865a0f33",
+      "rule": "developer-home",
+      "sha256": "f951865a0f3347874df5a94cbf583827a6be7069322a86242013a233fbd07bd1",
+      "suffix": "python/Lib/__pycache__/gettext.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-e43b8f8f8490",
+      "rule": "developer-home",
+      "sha256": "e43b8f8f84904642948c4603a06563b40b16d2cf4bd3bd597e42f7d3898b3ccf",
+      "suffix": "python/Lib/__pycache__/glob.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-822cae886c28",
+      "rule": "developer-home",
+      "sha256": "822cae886c2842f50702f76dd76ec2938020966a6aab7bf9d4358d5914884b3e",
+      "suffix": "python/Lib/__pycache__/gzip.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1e0a221920d1",
+      "rule": "developer-home",
+      "sha256": "1e0a221920d12ee7fbd8562feddcef7abbe694f6bc29ee54cd57c9af7416e475",
+      "suffix": "python/Lib/__pycache__/hashlib.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-23f493eef71e",
+      "rule": "developer-home",
+      "sha256": "23f493eef71ee4dd5d425d1e1327a0589c8750afbe64f68945210b949ca30d2a",
+      "suffix": "python/Lib/__pycache__/heapq.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-c886a91573ef",
+      "rule": "developer-home",
+      "sha256": "c886a91573ef94ce50cabe7e20356803abf49f5237c9ade0c5c150432fb0adcc",
+      "suffix": "python/Lib/__pycache__/hmac.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-d7b548d30a63",
+      "rule": "developer-home",
+      "sha256": "d7b548d30a63661c610e53e91e2282da839d50de8677111da443960bdac6326a",
+      "suffix": "python/Lib/__pycache__/inspect.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-576c1eacd331",
+      "rule": "developer-home",
+      "sha256": "576c1eacd3315c77d2231733f7480987fe554a5d1d7d9d5b412a5cd9e2dba0c3",
+      "suffix": "python/Lib/__pycache__/ipaddress.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-d538e79be761",
+      "rule": "developer-home",
+      "sha256": "d538e79be761b38f25207493d10126aa5bf4d32ff9f41c89c9f64fd9ae2c3e49",
+      "suffix": "python/Lib/__pycache__/keyword.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-98cc7fa758d5",
+      "rule": "developer-home",
+      "sha256": "98cc7fa758d5729424abd9d4458ded80f3fdec843e53e58ef6c1ea6dcd9f9899",
+      "suffix": "python/Lib/__pycache__/linecache.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-acee0c5014fe",
+      "rule": "developer-home",
+      "sha256": "acee0c5014fe740b7885af0d57ae7642b059d8cb8f534dda88a2f001b41ccaa6",
+      "suffix": "python/Lib/__pycache__/locale.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-7d5638c88233",
+      "rule": "developer-home",
+      "sha256": "7d5638c882334323814c99aa02473c25bc267cb4de48e19dbf8c4b0a9f7fb5ca",
+      "suffix": "python/Lib/__pycache__/lzma.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-3b45a70970dd",
+      "rule": "developer-home",
+      "sha256": "3b45a70970ddcd739e7c118a90a1b747c966f93737f6c76ec37302800d47bfb9",
+      "suffix": "python/Lib/__pycache__/mimetypes.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-e57f4085bc1b",
+      "rule": "developer-home",
+      "sha256": "e57f4085bc1bb6ed33bdc5d0a80ea44eedd86fe31b29be4179f4d419bf70a7de",
+      "suffix": "python/Lib/__pycache__/netrc.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-cca58c74182d",
+      "rule": "developer-home",
+      "sha256": "cca58c74182d2be219e1328a0fb4cc7a3a7ae5362ae36c9b0668cd084e7edacd",
+      "suffix": "python/Lib/__pycache__/nturl2path.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f6cfea1f07c6",
+      "rule": "developer-home",
+      "sha256": "f6cfea1f07c6814f964e30c362e7c81bb9f6f5acf2cd470c95e02cca56283413",
+      "suffix": "python/Lib/__pycache__/numbers.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-e50e564e7bf9",
+      "rule": "developer-home",
+      "sha256": "e50e564e7bf914642ff46aac3244d54eb121544391ecd940afb088eea5e6f06a",
+      "suffix": "python/Lib/__pycache__/opcode.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-9448eb809ebf",
+      "rule": "developer-home",
+      "sha256": "9448eb809ebf69963dad06e6621d2427d423929a9c14398aceef2e06527b1731",
+      "suffix": "python/Lib/__pycache__/operator.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f662a22019ec",
+      "rule": "developer-home",
+      "sha256": "f662a22019ece8250982b91fcc27e9ae43c1c22944588174461a78bfe0ab08b6",
+      "suffix": "python/Lib/__pycache__/optparse.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-10093ffa4389",
+      "rule": "developer-home",
+      "sha256": "10093ffa438953a4b756bd08e1ad23623f98bbe9a3ce717f78ae8d7cd82c0fa1",
+      "suffix": "python/Lib/__pycache__/pickle.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-30e9d381451e",
+      "rule": "developer-home",
+      "sha256": "30e9d381451e14a4eae567b386f6e04027c82cea11f74f81acc32be7aaa26986",
+      "suffix": "python/Lib/__pycache__/pkgutil.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-17f23dcc522e",
+      "rule": "developer-home",
+      "sha256": "17f23dcc522e769ba02005518a1f0cd7e4c7e463b94924795923677d2739adb8",
+      "suffix": "python/Lib/__pycache__/platform.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-5d19e634a554",
+      "rule": "developer-home",
+      "sha256": "5d19e634a554b03e4d8371d4eec68abb61101a1efff381c1ad40f8718aa88db9",
+      "suffix": "python/Lib/__pycache__/py_compile.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-55609a49a478",
+      "rule": "developer-home",
+      "sha256": "55609a49a4783a4ab3c6f5c9c37f9947414be65989f5a349c5cfede5e5e77d6f",
+      "suffix": "python/Lib/__pycache__/queue.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ae07089c0020",
+      "rule": "developer-home",
+      "sha256": "ae07089c0020e750e0c0205e94d9884829b679b11c6cf288cf22e2c857539ef6",
+      "suffix": "python/Lib/__pycache__/quopri.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-026ef43c1986",
+      "rule": "developer-home",
+      "sha256": "026ef43c19863820195dc69382dc6f02e7556e0cb30b3a6d67b36cbd159f7309",
+      "suffix": "python/Lib/__pycache__/random.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-2d8634f556b8",
+      "rule": "developer-home",
+      "sha256": "2d8634f556b8bc9751ec95f6fd2b8a8a03d2c4cb49e9d7c5e32476416daab32a",
+      "suffix": "python/Lib/__pycache__/reprlib.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-4332868b4d05",
+      "rule": "developer-home",
+      "sha256": "4332868b4d0523abdf00dc55b829f0c4db091bef3b5bc5c90c82462385e9eebe",
+      "suffix": "python/Lib/__pycache__/selectors.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-fc8b3d81f110",
+      "rule": "developer-home",
+      "sha256": "fc8b3d81f110e26fba7e994e6969504596ca60b5fd140d4740c039bbf59f34ff",
+      "suffix": "python/Lib/__pycache__/shlex.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-45bfbe9b9f0f",
+      "rule": "developer-home",
+      "sha256": "45bfbe9b9f0f369e9665e8c04966453463bf8417fd94e2e8d511468f08410494",
+      "suffix": "python/Lib/__pycache__/shutil.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-01a52f6105ba",
+      "rule": "developer-home",
+      "sha256": "01a52f6105ba35acb413d2cdc11882ebbb37b13a8a03fdbd3738950854e0aa45",
+      "suffix": "python/Lib/__pycache__/signal.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-58fc415445ca",
+      "rule": "developer-home",
+      "sha256": "58fc415445ca6e51486e23bf9f438059cb47fb7327117e45b7fd759810128348",
+      "suffix": "python/Lib/__pycache__/socket.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-d8ea9e0d2e4a",
+      "rule": "developer-home",
+      "sha256": "d8ea9e0d2e4a3a6a2165b849d103246ec4de4d51e38444a1e786ccd453a3f7af",
+      "suffix": "python/Lib/__pycache__/socketserver.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-c8a78f5dea05",
+      "rule": "developer-home",
+      "sha256": "c8a78f5dea054356078eccfd88446932470bffe8ef4e308652cf3859406a8e2b",
+      "suffix": "python/Lib/__pycache__/ssl.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-48bd5bf5ba8a",
+      "rule": "developer-home",
+      "sha256": "48bd5bf5ba8a15a4aae829a01ea69fe6d6b34c9e84eb0fbfe263d58413cc3586",
+      "suffix": "python/Lib/__pycache__/string.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-4757aef05468",
+      "rule": "developer-home",
+      "sha256": "4757aef05468b58dcc21370344978977db7dc51e5a0aa75705d359629936a7fc",
+      "suffix": "python/Lib/__pycache__/stringprep.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-37f298be0cf3",
+      "rule": "developer-home",
+      "sha256": "37f298be0cf3ec34afbc8ddb04c7323c83e6bc1df689f2a802c686c889579aab",
+      "suffix": "python/Lib/__pycache__/struct.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-cec599e9ef93",
+      "rule": "developer-home",
+      "sha256": "cec599e9ef931e0dc6daaf9e109a60cf171be59c806636107965b67e76803633",
+      "suffix": "python/Lib/__pycache__/subprocess.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-97f3a0d2c571",
+      "rule": "developer-home",
+      "sha256": "97f3a0d2c571fa92305adf1fb563816b4b24c381c26bdfe1e48edbc2454b4b35",
+      "suffix": "python/Lib/__pycache__/tarfile.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f15952a85d6d",
+      "rule": "developer-home",
+      "sha256": "f15952a85d6debbcbd52a64a80451e1f04d8af0172d78843b5ee076db1b0f2a7",
+      "suffix": "python/Lib/__pycache__/tempfile.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-5f67506874b3",
+      "rule": "developer-home",
+      "sha256": "5f67506874b340754115fe3d79121182a6350c1bf534bcb832f07e45255d4650",
+      "suffix": "python/Lib/__pycache__/textwrap.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-9eedca63b918",
+      "rule": "developer-home",
+      "sha256": "9eedca63b918c8e21d7ff5e4a8631df504b4227fd6ae67f7a71dd21a3f16cd59",
+      "suffix": "python/Lib/__pycache__/threading.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-df55c061ec18",
+      "rule": "developer-home",
+      "sha256": "df55c061ec18babe9c97775a6496a3ed8599cf339e049382edd172e90b932bc7",
+      "suffix": "python/Lib/__pycache__/token.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-af9a9e6befbc",
+      "rule": "developer-home",
+      "sha256": "af9a9e6befbcdfb813619f0638a0e468dd369b058a1e2c4f6b7739092516343a",
+      "suffix": "python/Lib/__pycache__/tokenize.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f8760d68c3e4",
+      "rule": "developer-home",
+      "sha256": "f8760d68c3e4022942dac6b32be3b70af47313fecaa1c77b4434bf8a0d08d3c9",
+      "suffix": "python/Lib/__pycache__/traceback.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-fa214d263364",
+      "rule": "developer-home",
+      "sha256": "fa214d26336418dc989375d79fb7622010fe6f43e3966a839096cd88063d5be7",
+      "suffix": "python/Lib/__pycache__/types.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ecccaf8e21aa",
+      "rule": "developer-home",
+      "sha256": "ecccaf8e21aa979f57ead59e49b17754da1781c15517e43295c3334af572c284",
+      "suffix": "python/Lib/__pycache__/typing.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-4b16de8c42b8",
+      "rule": "developer-home",
+      "sha256": "4b16de8c42b8106638ccab5e74ee6a9824cc14f01af5050835f1deddec7ea229",
+      "suffix": "python/Lib/__pycache__/uuid.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-6f97b9810085",
+      "rule": "developer-home",
+      "sha256": "6f97b9810085d0822ff561a724737c118ca50a0f983747c7210bf2c0df872e7f",
+      "suffix": "python/Lib/__pycache__/warnings.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-17569f88b54a",
+      "rule": "developer-home",
+      "sha256": "17569f88b54a19b6d74770d56fed3af4b8f39bcfc8e2c44600c35cf969a6a137",
+      "suffix": "python/Lib/__pycache__/weakref.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f148c95b92a0",
+      "rule": "developer-home",
+      "sha256": "f148c95b92a064e32ab9e8ddcc2efadd9dcaff0a684863b0f1d66797eb9de999",
+      "suffix": "python/Lib/collections/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1e32120a187b",
+      "rule": "developer-home",
+      "sha256": "1e32120a187b98d65546b80f346c01ec797b9b344660bbff101e12ecc5a4678c",
+      "suffix": "python/Lib/ctypes/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-8e88ab79a5b5",
+      "rule": "developer-home",
+      "sha256": "8e88ab79a5b5004c4c777809ed4f877688d12c57ad36d1aa6173144a21a4889a",
+      "suffix": "python/Lib/ctypes/__pycache__/_endian.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-3ef8198f5ac6",
+      "rule": "developer-home",
+      "sha256": "3ef8198f5ac6b0ae05a23dcfa06ebe9588650fe516d7bd2d535551d09f86846a",
+      "suffix": "python/Lib/ctypes/__pycache__/wintypes.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-76f112832adf",
+      "rule": "developer-home",
+      "sha256": "76f112832adf6f80a6c4fedcf5ce73a6cee41b3a014af8ba307f92b1096c5bef",
+      "suffix": "python/Lib/email/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ceabeaa8bf8d",
+      "rule": "developer-home",
+      "sha256": "ceabeaa8bf8d17c1f1cd0bdf2ee6f9715b75ecc914403c11cfdc7b67ed7fc56e",
+      "suffix": "python/Lib/email/__pycache__/_encoded_words.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-eacebe706ed1",
+      "rule": "developer-home",
+      "sha256": "eacebe706ed180bb3a56de74e6960d90288f434a5860c5e1d3edf63fa9d46262",
+      "suffix": "python/Lib/email/__pycache__/_parseaddr.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-00ed36844285",
+      "rule": "developer-home",
+      "sha256": "00ed36844285469efbf6ac3b9137a9edf70c61c3c6e08eee10252e90921e4d4a",
+      "suffix": "python/Lib/email/__pycache__/_policybase.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-9dcb971db4d7",
+      "rule": "developer-home",
+      "sha256": "9dcb971db4d75e89b522ab41d3c876602880ee6127578a5c3f2e226c93d65aaa",
+      "suffix": "python/Lib/email/__pycache__/base64mime.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-d9a90657f4c4",
+      "rule": "developer-home",
+      "sha256": "d9a90657f4c47fa14fad5b8fe7035b278a7216ee004acac99cb4d3ef5cefab80",
+      "suffix": "python/Lib/email/__pycache__/charset.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-6ed2a337b4f5",
+      "rule": "developer-home",
+      "sha256": "6ed2a337b4f540615f17c73363815d6efa0f36b33b8d899f3d0f35f455a94929",
+      "suffix": "python/Lib/email/__pycache__/encoders.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-e2209ce31608",
+      "rule": "developer-home",
+      "sha256": "e2209ce3160820bad353bd0744a79ba2780cc2f58abcaf11a94cb2de8db74144",
+      "suffix": "python/Lib/email/__pycache__/errors.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-be3e7faa302c",
+      "rule": "developer-home",
+      "sha256": "be3e7faa302cead8f3b0c9a790fb56e65d3e5a1bdfda581d45cc79f3f742002b",
+      "suffix": "python/Lib/email/__pycache__/feedparser.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-cc9b98cde01c",
+      "rule": "developer-home",
+      "sha256": "cc9b98cde01c103253a76de7e796528eec860ffc7ae771ac5f1ead578b6d0a3a",
+      "suffix": "python/Lib/email/__pycache__/header.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1b375e50f5de",
+      "rule": "developer-home",
+      "sha256": "1b375e50f5def1508a21b4d49d40719e5f22022e9da3bcf21905b4a012e489e1",
+      "suffix": "python/Lib/email/__pycache__/iterators.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-22c01aa44fbe",
+      "rule": "developer-home",
+      "sha256": "22c01aa44fbe1550c0ef9856398172af09e99e34d377a43a9c8f0b5e84e8f624",
+      "suffix": "python/Lib/email/__pycache__/message.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-655ffb91f8d5",
+      "rule": "developer-home",
+      "sha256": "655ffb91f8d562c25f375538a0897ada12efc376407b833f42f37769d37cc7ba",
+      "suffix": "python/Lib/email/__pycache__/parser.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-0ac56ef57c73",
+      "rule": "developer-home",
+      "sha256": "0ac56ef57c73367524041893c7e153a12d5053ac0483dce745f50a00a1ac3938",
+      "suffix": "python/Lib/email/__pycache__/quoprimime.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1624b355e247",
+      "rule": "developer-home",
+      "sha256": "1624b355e2472b84f374bd557cb076fc44ee0c6f8ade3ea2502ddb3a6bd0a915",
+      "suffix": "python/Lib/email/__pycache__/utils.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ef47742e2d9e",
+      "rule": "developer-home",
+      "sha256": "ef47742e2d9e2c9a632d209636c57ae85b801a7dd12d077c8a1a199439cae832",
+      "suffix": "python/Lib/encodings/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-d2915463e7f4",
+      "rule": "developer-home",
+      "sha256": "d2915463e7f4834c812bcc68ead9e9ecb87793cdf6e9bec6569c080d54d4d5d7",
+      "suffix": "python/Lib/encodings/__pycache__/aliases.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-65cfa0f3697e",
+      "rule": "developer-home",
+      "sha256": "65cfa0f3697ecab7958297bd2c6b3918fcbda3c309999c7d66e541614e81c6cd",
+      "suffix": "python/Lib/encodings/__pycache__/cp1252.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-c92b4ee464bb",
+      "rule": "developer-home",
+      "sha256": "c92b4ee464bb66d175925a6126a5673f3eed2faad52c9af3b9b9d0a75ca5e914",
+      "suffix": "python/Lib/encodings/__pycache__/cp437.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ede78030922e",
+      "rule": "developer-home",
+      "sha256": "ede78030922e44445e160252bab5351d2713160c6815c55506e23c3aa4abfa7b",
+      "suffix": "python/Lib/encodings/__pycache__/hex_codec.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1726b72bce0a",
+      "rule": "developer-home",
+      "sha256": "1726b72bce0a271820457f3cb4e65d5c79e21556ce7bae3a2f77c4a40b94cc63",
+      "suffix": "python/Lib/encodings/__pycache__/idna.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-f3a560b5f200",
+      "rule": "developer-home",
+      "sha256": "f3a560b5f200f454e4668f7ca85ac6d7f43d0e882ba2443755da56d13ec2ceed",
+      "suffix": "python/Lib/encodings/__pycache__/utf_8.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-82c50f8d71fd",
+      "rule": "developer-home",
+      "sha256": "82c50f8d71fd6b0a294604f654c2658b02a903a38048425be85e551c0dc79e30",
+      "suffix": "python/Lib/html/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-37c0357cada2",
+      "rule": "developer-home",
+      "sha256": "37c0357cada2f5cb5ea4e7377a0a5476db455e01a57430ca87bf26e3757b50a2",
+      "suffix": "python/Lib/html/__pycache__/entities.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-b4c63582f49d",
+      "rule": "developer-home",
+      "sha256": "b4c63582f49d196203fb6d4db7b7e59cd6437ccead28d35d6cff4aabd6296199",
+      "suffix": "python/Lib/html/__pycache__/parser.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-9f43563b1f18",
+      "rule": "developer-home",
+      "sha256": "9f43563b1f18de790deb460d4a78da07a4779958dce174c08ae80687d8456005",
+      "suffix": "python/Lib/http/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-a45bd0a6ea6e",
+      "rule": "developer-home",
+      "sha256": "a45bd0a6ea6ed256a9cd0770643e854b47807da5ac287e5f04a43f7c835d0b44",
+      "suffix": "python/Lib/http/__pycache__/client.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-d74d8ad5db3a",
+      "rule": "developer-home",
+      "sha256": "d74d8ad5db3aace103bee9e4df9412149f05a4a6fa0993489623c1baa6977c26",
+      "suffix": "python/Lib/http/__pycache__/cookiejar.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-6759a89e1a6a",
+      "rule": "developer-home",
+      "sha256": "6759a89e1a6a31725383ddef45b920a246f39105f82652d0fe98bc2fc84d5f39",
+      "suffix": "python/Lib/http/__pycache__/cookies.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ac56bb5d2d9c",
+      "rule": "developer-home",
+      "sha256": "ac56bb5d2d9c56784a406c72f80b0a887a108cc5a3a50f5b3f0fe3e185e89602",
+      "suffix": "python/Lib/importlib/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-b7a959240ffb",
+      "rule": "developer-home",
+      "sha256": "b7a959240ffb1adf0217c53212302133ad390f031c5c55b979c6b1109bdcef8a",
+      "suffix": "python/Lib/importlib/__pycache__/_abc.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-c144fd7ae19c",
+      "rule": "developer-home",
+      "sha256": "c144fd7ae19c30b5c12c604bc9e6ffb6a76acfb3377700b2bdde808373d3221d",
+      "suffix": "python/Lib/importlib/__pycache__/abc.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-162eb2c6f468",
+      "rule": "developer-home",
+      "sha256": "162eb2c6f468bf12e7fa401cc7ed16901f67b2bd030e77f7ae9792e5de94363c",
+      "suffix": "python/Lib/importlib/__pycache__/readers.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-fa639bb947db",
+      "rule": "developer-home",
+      "sha256": "fa639bb947dbf239854825e4f97bcaff91139f95be53c9c5a64ad69879657e08",
+      "suffix": "python/Lib/importlib/metadata/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-cde660f1e2e8",
+      "rule": "developer-home",
+      "sha256": "cde660f1e2e8643a9014cc8bc08dea5146d0829163d3a43e1c61403f72a335bd",
+      "suffix": "python/Lib/importlib/metadata/__pycache__/_adapters.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-082162039e9e",
+      "rule": "developer-home",
+      "sha256": "082162039e9ea11797da86f45ae7c30fe9fe6ef74c7c2940ae4d31c15e965327",
+      "suffix": "python/Lib/importlib/metadata/__pycache__/_collections.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-faf5216b3c6a",
+      "rule": "developer-home",
+      "sha256": "faf5216b3c6a3f5398bf9cd7506b4b7264d8b7b024a5512ed5f302cd7ca207fc",
+      "suffix": "python/Lib/importlib/metadata/__pycache__/_functools.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ce158bba7145",
+      "rule": "developer-home",
+      "sha256": "ce158bba7145b66d9514fd917c9fae95c27f996b5d785e8db7ec66b3402eb3cb",
+      "suffix": "python/Lib/importlib/metadata/__pycache__/_itertools.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-900a5d8a1425",
+      "rule": "developer-home",
+      "sha256": "900a5d8a1425343a823d668b7ba060a438fb63a8715f1f0d41c7ea771b76db3b",
+      "suffix": "python/Lib/importlib/metadata/__pycache__/_meta.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-939b1f4870b8",
+      "rule": "developer-home",
+      "sha256": "939b1f4870b8ef0e70edd23909fa7039b7d75b91502c531adfe9c4a8ae73e3e2",
+      "suffix": "python/Lib/importlib/metadata/__pycache__/_text.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-398e78fcb109",
+      "rule": "developer-home",
+      "sha256": "398e78fcb1098884aeb490d7e645024ab6a3b75066985fab2e4a7295d8aebc6c",
+      "suffix": "python/Lib/importlib/resources/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-e8945da362de",
+      "rule": "developer-home",
+      "sha256": "e8945da362dee88f0730714ab91fffd39ceb40b25a212595c4fc6abc2364c7c4",
+      "suffix": "python/Lib/importlib/resources/__pycache__/_adapters.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ead96e06ce73",
+      "rule": "developer-home",
+      "sha256": "ead96e06ce7331a97cca8eceab53306d9656994649e24c765b6495ade70d3d11",
+      "suffix": "python/Lib/importlib/resources/__pycache__/_common.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-36f6052ed7e9",
+      "rule": "developer-home",
+      "sha256": "36f6052ed7e91621cd09167275ea63866c7422cab3c7296be944eaeece82ec23",
+      "suffix": "python/Lib/importlib/resources/__pycache__/_functional.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-ba27e1ccf844",
+      "rule": "developer-home",
+      "sha256": "ba27e1ccf844e6b22ec4cd5b57c00e5ef469b7c1e6563b35d3304d41cb98607b",
+      "suffix": "python/Lib/importlib/resources/__pycache__/_itertools.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-53351097b09d",
+      "rule": "developer-home",
+      "sha256": "53351097b09d2e5698b6daf0e2d43e36873bd486b8cfd2e0e0a59b4902ba369d",
+      "suffix": "python/Lib/importlib/resources/__pycache__/abc.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1035604c1a8c",
+      "rule": "developer-home",
+      "sha256": "1035604c1a8c8678eaa2f9cbb8a78a87ed674499747d9e9f65e44db0996cb86b",
+      "suffix": "python/Lib/importlib/resources/__pycache__/readers.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-5e948495d9ca",
+      "rule": "developer-home",
+      "sha256": "5e948495d9ca14b7f326e25e2e9ab0cfc30a935a3a298408b055fc1fb3e74679",
+      "suffix": "python/Lib/json/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-fa3cbdf2f525",
+      "rule": "developer-home",
+      "sha256": "fa3cbdf2f5255dca4834faa3b32195430a934c89f128257b041c6cc557241b14",
+      "suffix": "python/Lib/json/__pycache__/decoder.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-16a57aa1eb4e",
+      "rule": "developer-home",
+      "sha256": "16a57aa1eb4e2af063ebe6fadcd3348d7e09d15482389edb6a5f4d2dd439f233",
+      "suffix": "python/Lib/json/__pycache__/encoder.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-477f8cac22eb",
+      "rule": "developer-home",
+      "sha256": "477f8cac22ebdfc099e7c1ef2072ae2686851f907042524712f1be31bfd07d4b",
+      "suffix": "python/Lib/json/__pycache__/scanner.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-de96464e20ed",
+      "rule": "developer-home",
+      "sha256": "de96464e20edc3e1d3a48ed9a349288fc9a66d0ff02d17494c20d938b3eee19b",
+      "suffix": "python/Lib/logging/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-12e180130b7b",
+      "rule": "developer-home",
+      "sha256": "12e180130b7bd043858917a34a226f9dc74994665c44dc4f879f2995454051fe",
+      "suffix": "python/Lib/logging/__pycache__/config.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-b46c9a191c55",
+      "rule": "developer-home",
+      "sha256": "b46c9a191c5537c9e35533a767dc4ed73ec285f2cd7661e362a916ffc30696de",
+      "suffix": "python/Lib/logging/__pycache__/handlers.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-d552b5cd3638",
+      "rule": "developer-home",
+      "sha256": "d552b5cd3638c05e0022615a682bb36a07cf1c2596756a82d0f03d883d89d965",
+      "suffix": "python/Lib/pathlib/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-2e6ce648c951",
+      "rule": "developer-home",
+      "sha256": "2e6ce648c95147995d16706b6c89d4a26b7c9be2e045015f05adc792148e93ef",
+      "suffix": "python/Lib/pathlib/__pycache__/_abc.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-9a5863583593",
+      "rule": "developer-home",
+      "sha256": "9a5863583593244872a8ca631e7cea00fd91f5ef554605a205a9ad44be817070",
+      "suffix": "python/Lib/pathlib/__pycache__/_local.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-354fe59b7669",
+      "rule": "developer-home",
+      "sha256": "354fe59b766953ca4d37f17183260e195a756f4baeff3d50372413738e19eb0c",
+      "suffix": "python/Lib/re/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-62cd5c4fb232",
+      "rule": "developer-home",
+      "sha256": "62cd5c4fb232bb84a8f6475be0268b7db35476ffe904fd4d0759cdaeb5604f82",
+      "suffix": "python/Lib/re/__pycache__/_casefix.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-eab1e2bf6345",
+      "rule": "developer-home",
+      "sha256": "eab1e2bf6345d627f8c1da41d4716b4d02bbfd0f557e589cecf44744538941de",
+      "suffix": "python/Lib/re/__pycache__/_compiler.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-a42a9b9924ae",
+      "rule": "developer-home",
+      "sha256": "a42a9b9924ae0806a2b152c0f609f75dd4b6edd89f534593bea3f63b4f8e6526",
+      "suffix": "python/Lib/re/__pycache__/_constants.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-e98548a78b01",
+      "rule": "developer-home",
+      "sha256": "e98548a78b01096784849f682f64f815d9843b74487f37da905639ba88b1432b",
+      "suffix": "python/Lib/re/__pycache__/_parser.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-eba3f6cacd18",
+      "rule": "developer-home",
+      "sha256": "eba3f6cacd1887c48a4dc72140bd71b0d2a1fdf2c6a04fd9a88d46295638fe86",
+      "suffix": "python/Lib/sysconfig/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-3f712490d752",
+      "rule": "developer-home",
+      "sha256": "3f712490d7527ab0719975e693a46e8099c23e905793b508d422dbc93d30254d",
+      "suffix": "python/Lib/tomllib/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-970bede7b09a",
+      "rule": "developer-home",
+      "sha256": "970bede7b09aae964f91f53d88940b8b058dfb5a37325e33ef6ecc1dde561126",
+      "suffix": "python/Lib/tomllib/__pycache__/_parser.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-813ef5bca26b",
+      "rule": "developer-home",
+      "sha256": "813ef5bca26bba5c4c66fcb137398ea2ddd31f0b309790f4c3a186ac0a876dd1",
+      "suffix": "python/Lib/tomllib/__pycache__/_re.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-469bb2614f3a",
+      "rule": "developer-home",
+      "sha256": "469bb2614f3a25ec684611770850a2e45f6ef7a011e378443e8c00bf5f69155c",
+      "suffix": "python/Lib/tomllib/__pycache__/_types.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1c17ed205141",
+      "rule": "developer-home",
+      "sha256": "1c17ed2051416c778f5bd5ed5f1e019983ee904bbeb86541d1dc55d9e74625b3",
+      "suffix": "python/Lib/urllib/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-b88fe66a129c",
+      "rule": "developer-home",
+      "sha256": "b88fe66a129cdf7856f3d6ab535a2b6eba98f5667a741ec68fd570ba52d188bf",
+      "suffix": "python/Lib/urllib/__pycache__/error.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-4007e63fbb51",
+      "rule": "developer-home",
+      "sha256": "4007e63fbb51992414419ccd7bc12ccdb240fe2d39c8dcd49b4cce870c5771f2",
+      "suffix": "python/Lib/urllib/__pycache__/parse.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-79afd90bfb31",
+      "rule": "developer-home",
+      "sha256": "79afd90bfb31371cbe903a570f677de496bc83e4ec5a7e262a87aa827710084a",
+      "suffix": "python/Lib/urllib/__pycache__/request.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-00939e266151",
+      "rule": "developer-home",
+      "sha256": "00939e266151b7190e4f65ff148eb0be4b52fcd5320beb62ad50c6e963cd70d5",
+      "suffix": "python/Lib/urllib/__pycache__/response.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-a17a35d9053c",
+      "rule": "developer-home",
+      "sha256": "a17a35d9053c1a6288df1f6a33c7323d1464dbc09b3a5db5db4cfd739d01b8ab",
+      "suffix": "python/Lib/xml/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-7d2d4dee5c03",
+      "rule": "developer-home",
+      "sha256": "7d2d4dee5c03d98cf9192dd691b224e05f2afb6e73e47e3bc6e776a505b0f294",
+      "suffix": "python/Lib/xml/parsers/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-a42eaf5d024b",
+      "rule": "developer-home",
+      "sha256": "a42eaf5d024b6568f3069633fad25177b111f33c2f10ea8c8622eef4ebb48de0",
+      "suffix": "python/Lib/xml/parsers/__pycache__/expat.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-589bcdf2d0a9",
+      "rule": "developer-home",
+      "sha256": "589bcdf2d0a98d7f01cecb22168369f28367e927b503437e16cd179bb59fead5",
+      "suffix": "python/Lib/xmlrpc/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-1fceb58ae3f5",
+      "rule": "developer-home",
+      "sha256": "1fceb58ae3f501a11971db04cb59bdc8452cbaa2c4005471df1e258ea12cffd2",
+      "suffix": "python/Lib/xmlrpc/__pycache__/client.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-a3f63a756764",
+      "rule": "developer-home",
+      "sha256": "a3f63a7567642991128f36a6986b54b35ebad759281cea6ea40147299e024799",
+      "suffix": "python/Lib/zipfile/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-b02824b41192",
+      "rule": "developer-home",
+      "sha256": "b02824b4119206a00a4836b1df1be0dada8c5b4ea26b623e6d0f1b6b8cc46620",
+      "suffix": "python/Lib/zipfile/_path/__pycache__/__init__.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-4ad6964e78b6",
+      "rule": "developer-home",
+      "sha256": "4ad6964e78b678be1752a0334f5c4a3400bd83d5eae70da3dcc5ab37ae7e17ba",
+      "suffix": "python/Lib/zipfile/_path/__pycache__/glob.cpython-313.pyc",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-7f6ae8f111ec",
+      "rule": "developer-home",
+      "sha256": "7f6ae8f111ecca20a54ef46c537b2ab9b7006777098314dfcc0cad826c08e5c8",
+      "suffix": "python/python.exe",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-505bc5ab9a6f",
+      "rule": "developer-home",
+      "sha256": "505bc5ab9a6f71d2b99d45442ac0b3c500fb14908d46c7cbfb94f48aa500984e",
+      "suffix": "python/python3.dll",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-58feb8b89071",
+      "rule": "developer-home",
+      "sha256": "58feb8b89071fbd857f1bd00a05694a6f255124f217c9d00b16417ffcc031c1f",
+      "suffix": "python/python313.dll",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-92d3177bab3b",
+      "rule": "developer-home",
+      "sha256": "92d3177bab3b7b77573cd06adc56323d554352a338149c3d18f95434f5deb39c",
+      "suffix": "python/pythonw.exe",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original file from the locked public CPython Windows runtime. Reviewed home-like strings are fixed generic Windows Administrator build-account paths (including its standard 8.3 alias), not a current Reader user or builder identity. Complete file digest required; any file change and all other credential rules remain blocked."
+    },
+    {
+      "id": "cpython-3.13.18-windows-public-15855b365f76",
+      "rule": "developer-home",
+      "sha256": "15855b365f76e23cec3629ad97d7fc52ba673538026d11851cf59d2f725d0443",
+      "suffix": "python/tcl/tix8.4.3/demos/MkChoose.tcl",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.13.18%2B20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "artifactSha256": "a455077dd29dd8637b3ab6d745fc0a210d3504a0dd6bd31195ce1e11a81ec9ae",
+      "reason": "Exact original Tix demo shipped by the locked public Python runtime; its fixed example-directory literal is not Reader or user content. Complete file digest required; changed files and other credential rules still block."
     }
   ],
   "matches": [
@@ -1314,6 +3168,15 @@
       "source": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp",
       "artifactSha256": "e8665ed64d6b9172773e812f891fb707a0cb1ee8d9ef4fc1acb00cabee4c5256",
       "reason": "Exact upstream AWSIE shared client access-key material in Shahid API request signing. Not a Reader/user credential; this review makes no claim that its upstream permissions are harmless or current. Requires unchanged file, value, location and rule."
+    },
+    {
+      "id": "reader-browser-transformers-0263-assignment-fragment",
+      "rule": "generic-api-key",
+      "sha256": "4dd8f006b84f77a686412a162d8725bf27d6ad91b1f9769f99fd2231a24314db",
+      "suffix": "browser-account-sync-H2O3ZFRG.js",
+      "fileSha256": "6276d63897afa6747c4b3491eea9ae532747bcd863a2f17eff57090e3a503f39",
+      "source": "https://github.com/lwtlab/lwt-core/commit/cadda87438c34e950b94e1d88d3059fe0aef7bba",
+      "reason": "Exact cadda production browser module and blocked Windows ASAR member have identical full-file SHA-256. TypeScript AST confirms the previously reviewed Transformers 3.8.1 fragment lies in a PropertyAccessExpression assignment to a NewExpression, not a string credential. Full-file and fragment digests are both required; changed output, other values and other members remain blocked."
     }
   ]
 }
