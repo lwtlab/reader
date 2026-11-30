@@ -67,11 +67,12 @@ test('first native command is unchanged original volume control; both launch pat
 test('Windows actual pwsh launcher roundtrips Node argv with spaces and Chinese text', { skip: process.platform !== 'win32' }, () => {
   const step = diagnosticPlan('C:/synthetic source 中文', 'C:/synthetic candidate 中文')[1];
   const expected = ['authored argument 中文 with spaces', 'C:\\synthetic path 中文\\fixture.json', '--authored=value with space'];
-  const args = ['-e', 'console.log(JSON.stringify(process.argv.slice(1)))', '--', ...expected];
+  const args = ['-e', 'console.log(JSON.stringify({args:process.argv.slice(1),modules:process.env.PSModulePath}))', '--', ...expected];
   const result = spawnSync(step.command, step.args, { encoding: 'utf8', env: { ...process.env,
     ...step.env, READER_DIAGNOSTIC_ARGS: JSON.stringify(args) } });
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout.trim()), expected);
+  assert.deepEqual(JSON.parse(result.stdout.trim()), { args: expected,
+    modules: path.join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/Modules') });
 });
 
 test('verified original files enter the original production candidate path unchanged and cannot replace an existing target', t => {

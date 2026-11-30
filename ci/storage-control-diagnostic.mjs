@@ -66,7 +66,7 @@ export function diagnosticPlan(source, candidate, node = process.execPath) {
     '--source-ref', DIAGNOSTIC_SOURCE, '--entry', 'smoke-desktop-storage.mjs', '--candidate', candidate];
   const powershellCase = (id, args) => ({ id, command: powershell,
     args: ['-NoProfile', '-NonInteractive', '-Command',
-      '$qaArgs=@($env:READER_DIAGNOSTIC_ARGS | ConvertFrom-Json); & $env:READER_DIAGNOSTIC_NODE @qaArgs; exit $LASTEXITCODE'],
+      "$env:PSModulePath=Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\Modules'; $qaArgs=@($env:READER_DIAGNOSTIC_ARGS | ConvertFrom-Json); & $env:READER_DIAGNOSTIC_NODE @qaArgs; exit $LASTEXITCODE"],
     env: { READER_DIAGNOSTIC_NODE: node, READER_DIAGNOSTIC_ARGS: JSON.stringify(args) } });
   return [
     { id: 'original-controls-direct', command: node, args: controls, env: {} },
