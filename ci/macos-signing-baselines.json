@@ -13,15 +13,15 @@
   },
   "darwin-x64": {
     "os": "macos-15-intel",
-    "run_id": 45978983557,
-    "artifact_id": 15192880866,
+    "run_id": 46329572660,
+    "artifact_id": 15340692880,
     "artifact_name": "reader-darwin-x64-candidate",
-    "archive_digest": "sha256:e6668e620ae7729a4c114903c630b74f2c9e6b24f3e536ffbf8541a7557b60a0",
-    "source_ref": "ecb4a655deafa8d3150e6618cd50ac76fd5457cb",
-    "workflow_ref": "113f92da47fdd094e83413a762aeb015fa581852",
-    "version": "0.26.1",
+    "archive_digest": "sha256:1ae26df8e51b161ff8525785b04dccf85f500c84d567324c67b8245314a8b342",
+    "source_ref": "cadda87438c34e950b94e1d88d3059fe0aef7bba",
+    "workflow_ref": "52d934271e0085707d30b9ef96bcd4994c888a82",
+    "version": "0.26.3",
     "profile": "core",
     "update_policy": "signed-stable-v1",
-    "qa_source_ref": "241434605d755614e3f45b82ca6b19b5470230bb"
+    "qa_source_ref": "c47f7bf22d2adbe112045fe1f6b9817ff092d037"
   }
 }
