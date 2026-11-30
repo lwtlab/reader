@@ -10,7 +10,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 
 const value=binding({head:'a'.repeat(40),base:'b'.repeat(40),tested:'c'.repeat(40),pr:1,workflow:'d'.repeat(40)});
-const scopes=['public-integration','release-privacy'];
+const scopes=['public-integration','release-privacy','source-secrets'];
 test('additional checks preserve the three qualified reliability contracts',()=>{
   assert.equal(contract('sync-journey'),'23da98aaa6b7a99f26261d20618382da967e735582189a01fbb2ffc86418ec97');
   assert.equal(contract('large-library'),'4dd7914e98454705adb8455465d2ce2136bf994518494c82a046f43588c022fe');
@@ -22,9 +22,20 @@ test('additional checks preserve the three qualified reliability contracts',()=>
   assert.deepEqual(profiles['public-integration'].tasks.map(t=>t.command),[
     ['node','scripts/sync-release-privacy.mjs','--check'],['bash','scripts/reader-public.sh','check'],
   ]);
+  assert.equal(contract('public-integration'),'78f63251c4dc1ddf8cfdcefaa6080d9fcad915db1bb1ca1f74b718777121a242');
+  assert.equal(contract('release-privacy'),'e29eba99cad0d77b0467e3b46951cbf5c113765c3495c24878363e81c52b8ac9');
   assert.deepEqual(profiles['release-privacy'].tasks.map(t=>t.command),[
     ['node','--test','scripts/release/privacy.test.mjs'],['node','scripts/release-privacy.mjs','apps/reader/extension'],
   ]);
+});
+test('source secrets preserves both mandatory root commands and its independent route',()=>{
+  assert.equal(checkProfile('source-secrets'),'source-secrets');
+  assert.deepEqual(profiles['source-secrets'].tasks.map(t=>t.command),[
+    ['node','--test','scripts/security/source-secrets.test.mjs'],
+    ['node','scripts/check-source-secrets.mjs'],
+  ]);
+  const yaml=readFileSync(new URL('../.github/workflows/reader-private-verify.yml',import.meta.url),'utf8');
+  assert.match(yaml.split('  resolve-checks:')[1].split('  checks:')[0],/source-secrets/);
 });
 test('additional checks require their own complete contract, source, run and sealed diagnostics',()=>{
   for(const profile of scopes){
@@ -64,6 +75,25 @@ test('root executor captures output, strips credentials and stops before unexecu
   }
 });
 
+test('source scan failures remain failures after real root executor commands',async()=>{
+  const root=realpathSync(mkdtempSync(path.join(tmpdir(),'reader-source-check-executor-')));
+  // Production invokes this executor from plain Node, outside the test-worker protocol.
+  const testContext=process.env.NODE_TEST_CONTEXT;delete process.env.NODE_TEST_CONTEXT;
+  try{
+    mkdirSync(path.join(root,'scripts/security'),{recursive:true});
+    writeFileSync(path.join(root,'scripts/security/source-secrets.test.mjs'),"import test from 'node:test';import assert from 'node:assert/strict';test('synthetic tool guard',()=>{assert.equal(process.env.GH_TOKEN,undefined);assert.equal(process.env.GITHUB_TOKEN,undefined);});");
+    writeFileSync(path.join(root,'scripts/check-source-secrets.mjs'),"console.error('SYNTHETIC_PRIVATE_SCAN_FAILURE');process.exitCode=1;");
+    const state={profile:'source-secrets',tasks:profiles['source-secrets'].tasks.map(t=>({id:t.id,status:'NOT_RUN'}))},chunks=[];
+    assert.equal(await executeTasks(state,root,b=>chunks.push(b),()=>{}),false);
+    assert.deepEqual(state.tasks.map(t=>t.status),['PASS','FAIL']);
+    assert.match(Buffer.concat(chunks).toString(),/SYNTHETIC_PRIVATE_SCAN_FAILURE/);
+    writeFileSync(path.join(root,'scripts/security/source-secrets.test.mjs'),"console.error('SYNTHETIC_NEGATIVE_CONTROL_FAILURE');process.exit(1);");
+    const failed={profile:'source-secrets',tasks:profiles['source-secrets'].tasks.map(t=>({id:t.id,status:'NOT_RUN'}))};
+    assert.equal(await executeTasks(failed,root,()=>{},()=>{}),false);
+    assert.deepEqual(failed.tasks.map(t=>t.status),['FAIL','NOT_RUN']);
+  }finally{if(testContext===undefined)delete process.env.NODE_TEST_CONTEXT;else process.env.NODE_TEST_CONTEXT=testContext;rmSync(root,{recursive:true,force:true});}
+});
+
 function discovery({known=[],invalid=false,error=false}={}){
   const posts=[];
   const main=binding({head:value.base,base:value.base,tested:value.base,workflow:value.workflow});
@@ -82,16 +112,16 @@ function discovery({known=[],invalid=false,error=false}={}){
   };
   return {posts,api,main};
 }
-test('public discovery needs no private job, selects both checks and deduplicates success and failure',async()=>{
+test('public discovery needs no private job, selects all checks and deduplicates success and failure',async()=>{
   assert.deepEqual(await pollChecks(()=>assert.fail('disabled poll must read nothing'),value.workflow),{disabled:true,dispatched:0});
-  const fixture=discovery();assert.equal((await pollChecks(fixture.api,value.workflow,{enabled:true})).dispatched,4);
+  const fixture=discovery();assert.equal((await pollChecks(fixture.api,value.workflow,{enabled:true})).dispatched,6);
   assert.deepEqual(fixture.posts.map(p=>p.body.inputs.scope),[...scopes,...scopes]);
   assert(fixture.posts.every(p=>p.body.ref===CHECKS_REF));
   for(const state of ['success','failure','error']){
     const known=[value,fixture.main].flatMap(v=>scopes.map(profile=>({head:v.head,context:profiles[profile].context,state,description:`reliability ${state} ${fingerprint(v,profile)}`})));
     const done=discovery({known});assert.equal((await pollChecks(done.api,value.workflow,{enabled:true})).dispatched,0);
   }
-  const invalid=discovery({invalid:true});assert.equal((await pollChecks(invalid.api,value.workflow,{enabled:true})).dispatched,2);
+  const invalid=discovery({invalid:true});assert.equal((await pollChecks(invalid.api,value.workflow,{enabled:true})).dispatched,3);
   await assert.rejects(pollChecks(discovery({error:true}).api,value.workflow,{enabled:true}));
   assert.throws(()=>checkProfile('sync-journey'));assert.throws(()=>checkProfile('shell-command'));
 });
