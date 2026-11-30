@@ -131,13 +131,14 @@ test('the real replay CLI clears credentials before importing and executing its 
     import {mkdirSync,writeFileSync,rmSync} from 'node:fs';
     import path from 'node:path';
     for(const key of ['GITHUB_TOKEN','GH_TOKEN','READER_CHECKPOINT_PRIVATE_KEY','GITHUB_ENV','GITHUB_PATH','BASH_ENV'])assert.equal(process.env[key],undefined);
+    if(process.platform==='win32')assert.equal(process.env.PSModulePath,path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/Modules'));
     export function requireDisposableHost(){}
     export function verifiedInstallerArtifacts(){return {};}
     export async function createInstallerTarget(_directory,root){
       const app=path.join(root,'installed');
       const executable=process.platform==='darwin'?path.join(app,'Contents/MacOS/Reader'):path.join(app,process.platform==='win32'?'Reader.exe':'reader');
       return {executable,install:async()=>{
-        execFileSync(process.execPath,['-e',\`const a=require('node:assert/strict');for(const key of ['GITHUB_TOKEN','GH_TOKEN','READER_CHECKPOINT_PRIVATE_KEY','GITHUB_ENV','GITHUB_PATH','BASH_ENV'])a.equal(process.env[key],undefined);require('node:fs').writeFileSync(process.env.AUTHORED_ENV_PROOF,'adapter import and initial installer child clean');\`],{stdio:'ignore'});
+        execFileSync(process.execPath,['-e',\`const a=require('node:assert/strict');for(const key of ['GITHUB_TOKEN','GH_TOKEN','READER_CHECKPOINT_PRIVATE_KEY','GITHUB_ENV','GITHUB_PATH','BASH_ENV'])a.equal(process.env[key],undefined);if(process.platform==='win32')a.equal(process.env.PSModulePath,require('node:path').join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/Modules'));require('node:fs').writeFileSync(process.env.AUTHORED_ENV_PROOF,'adapter import and initial installer child clean');\`],{stdio:'ignore'});
         mkdirSync(path.dirname(executable),{recursive:true});writeFileSync(executable,'authored inert executable');
       },remove:async()=>rmSync(app,{recursive:true}),cleanup:async()=>{}};
     }
@@ -161,7 +162,10 @@ test('the real replay CLI clears credentials before importing and executing its 
   await restoreCandidate(encrypted,candidate,{...expected,privateKey:keys.privateKey});
   const expectedFile=path.join(root,'expected.json');writeFileSync(expectedFile,JSON.stringify(expected));
   const proof=path.join(root,'env-proof');
-  const result=spawnSync(process.execPath,[fileURLToPath(new URL('./recheck-candidate.mjs',import.meta.url)),'--source',source,'--expected',expectedFile,'--output',path.join(root,'result'),'--baseline-rebuild'],{encoding:'utf8',env:{...process.env,AUTHORED_ENV_PROOF:proof,GITHUB_TOKEN:'authored-read-token',GH_TOKEN:'authored-second-token',READER_CHECKPOINT_PRIVATE_KEY:'authored-key',GITHUB_ENV:path.join(root,'command-env'),GITHUB_PATH:path.join(root,'command-path'),BASH_ENV:path.join(root,'shell-init')}});
+  const replayEnvironment={...process.env,AUTHORED_ENV_PROOF:proof,GITHUB_TOKEN:'authored-read-token',GH_TOKEN:'authored-second-token',READER_CHECKPOINT_PRIVATE_KEY:'authored-key',GITHUB_ENV:path.join(root,'command-env'),GITHUB_PATH:path.join(root,'command-path'),BASH_ENV:path.join(root,'shell-init')};
+  for(const key of Object.keys(replayEnvironment))if(key.toLowerCase()==='psmodulepath')delete replayEnvironment[key];
+  replayEnvironment.PSModulePath='AUTHORED_WRONG_MODULE_PATH';
+  const result=spawnSync(process.execPath,[fileURLToPath(new URL('./recheck-candidate.mjs',import.meta.url)),'--source',source,'--expected',expectedFile,'--output',path.join(root,'result'),'--baseline-rebuild'],{encoding:'utf8',env:replayEnvironment});
   // The inert package deliberately cannot pass ASAR audit; the initial adapter
   // import/materialization must nevertheless have used the production clean env.
   assert.equal(result.status,1);

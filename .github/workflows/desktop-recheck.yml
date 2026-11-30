@@ -70,7 +70,7 @@ jobs:
         include: ${{ fromJSON(needs.targets.outputs.matrix) }}
     defaults:
       run:
-        shell: bash
+        shell: ${{ matrix.id == 'win32-x64' && 'pwsh' || 'bash' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,9 +81,11 @@ jobs:
         with:
           node-version: 24.22.0
       - name: Test public checkpoint and provenance controls
+        shell: bash
         run: node --test ci/retain-candidate.test.mjs ci/requalification-contract.test.mjs ci/verify-qa-source.test.mjs ci/candidate-archive.test.mjs ci/cloud-checkpoint.test.mjs
       - uses: ./.github/actions/privacy-tools
       - name: Verify checkpoint identity and encrypted archive
+        shell: bash
         id: checkpoint
         timeout-minutes: 20
         env:
@@ -94,16 +96,19 @@ jobs:
           --attempt '${{ matrix.checkpoint_attempt }}' --target '${{ matrix.id }}'
           --qa-ref "$QA_REF" --output cloud-state
       - name: Verify trusted executor before key import
+        shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git diff --no-ext-diff --no-textconv --exit-code "$GITHUB_SHA" -- ci scripts .github
       - name: Restore encrypted checkpoint without retaining its key
+        shell: bash
         timeout-minutes: 10
         env:
           READER_CHECKPOINT_PRIVATE_KEY: ${{ secrets.DESKTOP_CHECKPOINT_PRIVATE_KEY }}
         run: |
           node ci/retain-candidate.mjs restore-cloud cloud-state/encrypted cloud-state/restored cloud-state/expected.json
       - name: Configure canonical Windows checkout
+        shell: bash
         if: runner.os == 'Windows'
         run: |
           git config --global core.autocrlf false
@@ -128,6 +133,7 @@ jobs:
           persist-credentials: false
           submodules: false
       - name: Initialize only the fixed public Rust inputs
+        shell: bash
         run: |
           node ci/private-step.mjs submodules source git -c submodule.aspeak.url=https://github.com/XUJiahua/aspeak.git -c submodule.srtparse.url=https://github.com/XUJiahua/srtparse.git submodule update --init aspeak srtparse
           if [[ -d qa-source ]]; then
@@ -138,17 +144,20 @@ jobs:
           version: 11.5.2
           package_json_file: source/apps/reader/package.json
       - name: Install Linux native runtime and display tools
+        shell: bash
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libfuse2 xvfb xauth openbox x11-utils iproute2
       - name: Install frozen QA dependencies
+        shell: bash
         timeout-minutes: 10
         env:
           READER_INSTALL_NETWORK: direct
           READER_CREDENTIAL_FREE_SOURCE: '1'
         run: node ci/private-step.mjs dependencies source/apps/reader bash --noprofile --norc scripts/install.sh --frozen-lockfile
       - name: Verify unchanged compilation inputs and selected QA contracts
+        shell: bash
         env:
           READER_CREDENTIAL_FREE_SOURCE: '1'
           SOURCE_REF: ${{ steps.checkpoint.outputs.source }}
@@ -211,6 +220,7 @@ jobs:
           $sourceRoot = Join-Path $env:GITHUB_WORKSPACE 'source'
           node ci/private-step.mjs storage-controls source/apps/reader node ../../../ci/verify-qa-source.mjs run-storage-controls --source $sourceRoot --source-ref $env:SOURCE_REF @qaArgs
       - name: Place restored bytes in the immutable application candidate path
+        shell: bash
         run: |
           mkdir -p source/apps/reader/release/core
           node --input-type=module -e 'import{renameSync,existsSync}from"node:fs";const to="source/apps/reader/release/core/${{ matrix.id }}";if(existsSync(to))throw Error("Existing candidate refused");renameSync("cloud-state/restored",to);'
@@ -223,14 +233,13 @@ jobs:
           SOURCE_REF: ${{ steps.checkpoint.outputs.source }}
           QA_SOURCE_REF: ${{ steps.checkpoint.outputs.qa }}
           VERIFY_UPGRADE: ${{ steps.checkpoint.outputs.verify_upgrade }}
-        run: |
-          args=(--source "$GITHUB_WORKSPACE/source" --expected cloud-state/expected.json --output cloud-state/qa-result --defer-privacy)
-          if [[ "$QA_SOURCE_REF" != "$SOURCE_REF" ]]; then args+=(--qa-source "$GITHUB_WORKSPACE/qa-source" --qa-ref "$QA_SOURCE_REF"); fi
-          if [[ "$VERIFY_UPGRADE" == true ]]; then
-            args+=(--baseline "$GITHUB_WORKSPACE/cloud-state/baseline" --baseline-archive "$GITHUB_WORKSPACE/cloud-state/baseline.zip" --baseline-config "$GITHUB_WORKSPACE/cloud-state/upgrade-baselines.json")
-          else args+=(--baseline-rebuild); fi
-          node ci/recheck-candidate.mjs "${args[@]}"
+        run: >-
+          node ci/recheck-candidate.mjs --source source --expected cloud-state/expected.json
+          --output cloud-state/qa-result --defer-privacy
+          ${{ steps.checkpoint.outputs.qa != steps.checkpoint.outputs.source && format('--qa-source qa-source --qa-ref {0}', steps.checkpoint.outputs.qa) || '' }}
+          ${{ steps.checkpoint.outputs.verify_upgrade == 'true' && '--baseline cloud-state/baseline --baseline-archive cloud-state/baseline.zip --baseline-config cloud-state/upgrade-baselines.json' || '--baseline-rebuild' }}
       - name: Audit final candidate files before upload
+        shell: bash
         timeout-minutes: 35
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -261,6 +270,7 @@ jobs:
             source/apps/reader/release/core/${{ matrix.id }}/desktop-*.json
             source/apps/reader/release/core/${{ matrix.id }}/SHA256SUMS
       - name: Encrypt private recheck diagnostics
+        shell: bash
         if: always()
         run: |
           if [[ -f cloud-state/qa-result/private-qa.log ]]; then cat cloud-state/qa-result/private-qa.log >> "$RUNNER_TEMP/reader-private-build.log"; fi

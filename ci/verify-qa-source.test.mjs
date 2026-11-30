@@ -732,6 +732,25 @@ for (const [lineEnding, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
     assert.ok(workflow.includes("--maxWorkers=${{ matrix.id == 'darwin-x64' && 1 || 2 }}"));
     assert.ok(workflow.indexOf('Confirm host tests left both tracked source trees unchanged') < workflow.indexOf('Build unsigned candidates without publishing'));
     const qaWorkflow = readFileSync(new URL('../.github/workflows/desktop-recheck.yml', import.meta.url), 'utf8').replace(/\r?\n/gu, newline);
+    const nativeMarker = `      - name: Execute complete native QA without compilation${newline}`;
+    assert.equal(qaWorkflow.split(nativeMarker).length, 2, 'Native QA must retain one unique producer step');
+    const nativeStep = qaWorkflow.split(nativeMarker)[1].split(`${newline}      - `)[0];
+    const qaJob = qaWorkflow.slice(qaWorkflow.indexOf('  qa:'));
+    assert.ok(qaJob.includes(`    defaults:${newline}      run:${newline}        shell: \${{ matrix.id == 'win32-x64' && 'pwsh' || 'bash' }}`));
+    assert.doesNotMatch(nativeStep, /\sshell:/);
+    for (const step of qaJob.split(`${newline}      - `).slice(1)) {
+      if (/\srun:/.test(step) && !step.startsWith('name: Execute complete native QA without compilation')) {
+        assert.match(step, /\sshell: (bash|pwsh)/, 'Other run steps must retain their original explicit shell');
+      }
+    }
+    assert.ok(nativeStep.includes('timeout-minutes: 80'));
+    assert.ok(nativeStep.includes('GITHUB_TOKEN: ${{ github.token }}'));
+    assert.ok(nativeStep.includes('run: >-'));
+    assert.ok(nativeStep.includes('node ci/recheck-candidate.mjs --source source --expected cloud-state/expected.json'));
+    assert.ok(nativeStep.includes('--output cloud-state/qa-result --defer-privacy'));
+    assert.ok(nativeStep.includes("${{ steps.checkpoint.outputs.qa != steps.checkpoint.outputs.source && format('--qa-source qa-source --qa-ref {0}', steps.checkpoint.outputs.qa) || '' }}"));
+    assert.ok(nativeStep.includes("${{ steps.checkpoint.outputs.verify_upgrade == 'true' && '--baseline cloud-state/baseline --baseline-archive cloud-state/baseline.zip --baseline-config cloud-state/upgrade-baselines.json' || '--baseline-rebuild' }}"));
+    assert.doesNotMatch(nativeStep, /continue-on-error|always\(\)|\sif:|args=|\$\{args|\$qaArgs|pwsh -/);
     for (const [name, shell, phase, script, bounded] of [
       ['Check native file read denial controls', 'bash', 'read-controls', 'verify-desktop-read-access.mjs', false],
       ['Check native file read denial controls on Windows', 'pwsh', 'read-controls', 'verify-desktop-read-access.mjs', false],
