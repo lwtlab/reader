@@ -7,9 +7,9 @@ const jobScalar = workflow.match(/^  build:\n[\s\S]*?^    timeout-minutes: (.+)$
 const buildScalar = workflow.match(/- name: Build unsigned candidates without publishing\n\s+timeout-minutes: (.+)/)?.[1];
 function selectedBudget(scalar, target) {
   if (/^\d+$/.test(scalar ?? '')) return Number(scalar);
-  const selected = scalar?.match(/^\$\{\{ matrix\.id == 'darwin-x64' && (\d+) \|\| (\d+) \}\}$/);
+  const selected = scalar?.match(/^\$\{\{ matrix\.id == 'darwin-x64' && (\d+) \|\| (?:matrix\.id == 'win32-x64' && (\d+) \|\| )?(\d+) \}\}$/);
   assert.ok(selected, 'Candidate budgets must remain explicit and bounded');
-  return Number(selected[target === 'darwin-x64' ? 1 : 2]);
+  return Number(selected[target === 'darwin-x64' ? 1 : target === 'win32-x64' && selected[2] ? 2 : 3]);
 }
 const jobBudget = target => selectedBudget(jobScalar, target);
 const buildBudget = target => selectedBudget(buildScalar, target);
@@ -26,10 +26,23 @@ test('cold Intel preparation and build leave measured post-build gates plus head
     'Intel must retain room for all observed final gates after a full cold build');
 });
 
+test('complete Windows runtime leaves time for both real installer privacy scans', () => {
+  // Run 46331193940: preparation 32m42s, then the 40-minute build limit
+  // interrupted portable auditing after the real setup scan passed 9,084 files.
+  const observedPreparationSeconds = 32 * 60 + 42;
+  const observedInterruptedBuildSeconds = 40 * 60 + 8;
+  assert.ok(buildBudget('win32-x64') * 60 - observedInterruptedBuildSeconds >= 15 * 60,
+    'The interrupted final audit needs bounded completion headroom');
+  const plannedPostBuildSeconds = 30 * 60;
+  assert.ok(jobBudget('win32-x64') * 60 - observedPreparationSeconds
+    - buildBudget('win32-x64') * 60 - plannedPostBuildSeconds >= 30 * 60,
+  'A full Windows build must retain its final QA/upload and cold-preparation margin');
+});
+
 for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64', 'linux-x64']) {
   test(`${target}: native runtime adds a bounded hour without reducing existing gates`, () => {
-    assert.equal(jobBudget(target), target === 'darwin-x64' ? 180 : 135);
-    assert.equal(buildBudget(target), target === 'darwin-x64' ? 60 : 40);
+    assert.equal(jobBudget(target), target === 'darwin-x64' ? 180 : target === 'win32-x64' ? 155 : 135);
+    assert.equal(buildBudget(target), ['darwin-x64', 'win32-x64'].includes(target) ? 60 : 40);
   });
 }
 
