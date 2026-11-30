@@ -87,7 +87,7 @@ jobs:
     name: ${{ matrix.id }}
     # Intel run 45967310951 hit its 40-minute build limit after cold preparation.
     # Keep room for the complete QA/privacy/upload tail; QA step limits stay fixed.
-    timeout-minutes: ${{ matrix.id == 'darwin-x64' && 180 || 135 }}
+    timeout-minutes: ${{ matrix.id == 'darwin-x64' && 180 || matrix.id == 'win32-x64' && 155 || 135 }}
     strategy:
       fail-fast: false
       matrix:
@@ -411,7 +411,7 @@ jobs:
         run: node ci/private-step.mjs rust-audit-tools source cargo install cargo-audit --version 0.23.0 --locked
 
       - name: Build unsigned candidates without publishing
-        timeout-minutes: ${{ matrix.id == 'darwin-x64' && 60 || 40 }}
+        timeout-minutes: ${{ matrix.id == 'darwin-x64' && 60 || matrix.id == 'win32-x64' && 60 || 40 }}
         env:
           CI: true
           NODE_OPTIONS: --max-old-space-size=4096
