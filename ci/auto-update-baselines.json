@@ -27,7 +27,7 @@
     }
   },
   "darwin-arm64": {
-    "qa_source_ref": "84844f9aaa185fc7e1d1e42f04b6cf44157d247a",
+    "qa_source_ref": "cadda87438c34e950b94e1d88d3059fe0aef7bba",
     "from": {
       "os": "macos-15",
       "run_id": 45952543812,
@@ -42,13 +42,13 @@
     },
     "to": {
       "os": "macos-15",
-      "run_id": 45954990138,
-      "artifact_id": 15178293316,
+      "run_id": 46328431471,
+      "artifact_id": 15336992176,
       "artifact_name": "reader-darwin-arm64-authenticated-candidate",
-      "archive_digest": "sha256:307f16e8145c73f85ecda0054819fae277d7df815c64dc990a2e184eca4139ec",
-      "source_ref": "80f695c4ac2c28b5059f77b9fe72d0201ace3060",
-      "workflow_ref": "2dc3a4acaa2f5c276fe4a1eb4293c54c3232e7b2",
-      "version": "0.26.2",
+      "archive_digest": "sha256:53c5de1a6049178b8414742a9e2a097a8b7de8052253a88e4b86dd0e35cf9f33",
+      "source_ref": "cadda87438c34e950b94e1d88d3059fe0aef7bba",
+      "workflow_ref": "52d934271e0085707d30b9ef96bcd4994c888a82",
+      "version": "0.26.3",
       "profile": "core",
       "update_policy": "signed-stable-v1"
     }
