@@ -54,20 +54,8 @@
     }
   },
   "win32-x64": {
-    "qa_source_ref": "1226976f05d196fe9d158b41d38f6a7f8386a89c",
+    "qa_source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
     "from": {
-      "os": "windows-latest",
-      "run_id": 45963495069,
-      "artifact_id": 15182602077,
-      "artifact_name": "reader-win32-x64-authenticated-candidate",
-      "archive_digest": "sha256:35a5404f4143c20f02b8d7259c9257ad0759b54a5bfd658616f4e87c07a36e43",
-      "source_ref": "ecb4a655deafa8d3150e6618cd50ac76fd5457cb",
-      "workflow_ref": "0d7e3ffb8d46729ac49d2ebc60213bfd917a3d93",
-      "version": "0.26.1",
-      "profile": "core",
-      "update_policy": "project-authenticated-v1"
-    },
-    "to": {
       "os": "windows-latest",
       "run_id": 46375972367,
       "artifact_id": 15357245996,
@@ -76,6 +64,18 @@
       "source_ref": "1226976f05d196fe9d158b41d38f6a7f8386a89c",
       "workflow_ref": "01ab7c31567abd14f85a4b5da16fae835924164c",
       "version": "0.26.3",
+      "profile": "core",
+      "update_policy": "project-authenticated-v1"
+    },
+    "to": {
+      "os": "windows-latest",
+      "run_id": 46639158779,
+      "artifact_id": 15485876838,
+      "artifact_name": "reader-win32-x64-authenticated-candidate",
+      "archive_digest": "sha256:e2b70957b41b02f384c33d7ff78dc54d2e499491ec3730a6822da5e162972b31",
+      "source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
+      "workflow_ref": "644ca096a9312a7c442180520fe166beae16c184",
+      "version": "0.26.4",
       "profile": "core",
       "update_policy": "project-authenticated-v1"
     }
