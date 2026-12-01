@@ -32,15 +32,33 @@
   },
   "darwin-x64": {
     "os": "macos-15-intel",
-    "run_id": 46329572660,
-    "artifact_id": 15340692880,
-    "artifact_name": "reader-darwin-x64-candidate",
-    "archive_digest": "sha256:1ae26df8e51b161ff8525785b04dccf85f500c84d567324c67b8245314a8b342",
-    "source_ref": "cadda87438c34e950b94e1d88d3059fe0aef7bba",
-    "workflow_ref": "52d934271e0085707d30b9ef96bcd4994c888a82",
-    "version": "0.26.3",
+    "run_id": 46630446652,
+    "attempt": 1,
+    "artifact_id": 15480254102,
+    "artifact_name": "reader-darwin-x64-candidate-1",
+    "archive_digest": "sha256:2c4c0843983eebf79a9d4452bb34c3968e9c182c791a52348b262fde64eb750d",
+    "source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
+    "workflow_ref": "f17f92121c5b1d4a709d4672637a910f4e6ae973",
+    "producer_kind": "desktop-recheck-v1",
+    "version": "0.26.4",
     "profile": "core",
+    "qa_source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
     "update_policy": "signed-stable-v1",
-    "qa_source_ref": "c47f7bf22d2adbe112045fe1f6b9817ff092d037"
+    "requalification": {
+      "checkpoint": {
+        "kind": "compiled",
+        "run_id": 46616027958,
+        "attempt": 1,
+        "artifact_id": 15478457917,
+        "artifact_name": "reader-darwin-x64-unqualified-checkpoint-1",
+        "archive_digest": "sha256:553563f40774965ff65b112775a0d92dddea0028117adb6e559254627d860755",
+        "workflow_ref": "1da38664295a135a05bcfc3c523eceadfc5fc886",
+        "source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
+        "receipt_sha256": "f14d6891fc52144762e8e35a3025ec0c2fa142f697bdc5194cc55a033460cbf6"
+      },
+      "qa_source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
+      "contract_sha256": "b136c7a8f157fd11567d46b89fd12918a1d10fd5de7a38f8c2bf6dbef7a578bc",
+      "qualification_sha256": "a1a06ca453e7a5bb9ac66d5c51f04f221733ecff45ce7e4ec87a70fefee60087"
+    }
   }
 }
