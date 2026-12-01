@@ -134,7 +134,8 @@ jobs:
           node ci/private-step.mjs submodules source git
           -c submodule.aspeak.url=https://github.com/XUJiahua/aspeak.git
           -c submodule.srtparse.url=https://github.com/XUJiahua/srtparse.git
-          submodule update --init -- aspeak srtparse
+          -c submodule.public/reader.url=https://github.com/lwtlab/reader.git
+          submodule update --init -- aspeak srtparse public/reader
       - name: Verify public registry download policy
         run: node ci/reader-download-cache.mjs
       - uses: actions/cache@v4
