@@ -56,14 +56,33 @@
   },
   "win32-x64": {
     "os": "windows-latest",
-    "run_id": 46365309531,
-    "artifact_id": 15356205376,
-    "artifact_name": "reader-win32-x64-candidate",
-    "archive_digest": "sha256:7810270fb61b1ddc2e03435bfdc1c00b96bc12acb8eb5c220371bb88cb259efe",
-    "source_ref": "1226976f05d196fe9d158b41d38f6a7f8386a89c",
-    "workflow_ref": "a1376cc475b60d3316152d787a80b345fef0134a",
-    "version": "0.26.3",
+    "run_id": 46626801116,
+    "attempt": 1,
+    "artifact_id": 15479329659,
+    "artifact_name": "reader-win32-x64-candidate-1",
+    "archive_digest": "sha256:c7da7b4c86ea00c16e3462e2784f8bfaca6bd9b186398d14e5328deecf007ce7",
+    "source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
+    "workflow_ref": "1b58bc2869f6f1728a4e555d8d265866a976a9ca",
+    "producer_kind": "desktop-recheck-v1",
+    "version": "0.26.4",
     "profile": "core",
-    "update_policy": "project-authenticated-v1"
+    "qa_source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
+    "update_policy": "project-authenticated-v1",
+    "requalification": {
+      "checkpoint": {
+        "kind": "compiled",
+        "run_id": 46616148119,
+        "attempt": 1,
+        "artifact_id": 15475595994,
+        "artifact_name": "reader-win32-x64-unqualified-checkpoint-1",
+        "archive_digest": "sha256:cfc5af507574eb0907f7c5a0e376f0214f4f777e6b9db58856f29042838588de",
+        "workflow_ref": "1da38664295a135a05bcfc3c523eceadfc5fc886",
+        "source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
+        "receipt_sha256": "889ce8eb361d1798198366f1b5095d12fff2bb425df5ae982d476607bc2ea6d2"
+      },
+      "qa_source_ref": "ffce1f164511368ba1aa57d0132fb91b444c1016",
+      "contract_sha256": "b136c7a8f157fd11567d46b89fd12918a1d10fd5de7a38f8c2bf6dbef7a578bc",
+      "qualification_sha256": "6c0fe1b89c7af5ded4ed952818040849f8704f5dc88afd7d48e5dfcaceae6e3c"
+    }
   }
 }
