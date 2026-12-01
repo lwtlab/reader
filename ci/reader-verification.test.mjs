@@ -5,7 +5,7 @@ import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,symlinkSync,copy
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {TASKS,BUILD_REPOSITORY,SOURCE_REPOSITORY,binding,digest,fingerprint,resolvePullRequest,verifyMergeParents,resultFromSummary,validateResult,reportState,dispatchNeeded} from './reader-verification.mjs';
 import {github,readReceipt,resolveInput,liveBinding,report,poll} from './reader-verification-control.mjs';
 import {decryptLog} from './log-crypto.mjs';
@@ -202,6 +202,69 @@ test('hosted verification keeps personal credentials out of test jobs and upload
   assert(full.indexOf('node ci/reader-download-cache.mjs') < start);
   assert.match(full, /npm_config_cache: \$\{\{ runner.temp \}\}\/reader-mobile-public-cache/);
   assert.doesNotMatch(yaml,/pull_request_target|workflow_run:/);
+});
+
+for(const lane of ['full','example-full','selected-reader'])test(`${lane} initializes the exact public delivery Gitlink before executing the root graph`,()=>{
+  const yaml=readFileSync(new URL('../.github/workflows/reader-private-verify.yml',import.meta.url),'utf8');
+  const block=yaml.split(`\n  ${lane}:\n`)[1]?.split(/\n  [a-z][a-z-]*:\n/)[0];
+  assert(block,`Missing ${lane} job`);
+  const step=block.match(/      - name: Initialize fixed public submodules\n        run: >-\n((?:          [^\n]+\n)+)/);
+  assert(step,'Missing fixed submodule preparation');
+  const command=step[1].trim().split('\n').map(line=>line.trim()).join(' ');
+  assert.doesNotMatch(command,/--recursive|--remote/);
+  assert(block.indexOf(step[0])<block.indexOf('source node scripts/verify.mjs --profile'), 'Dependencies must precede root verification');
+  const temp=mkdtempSync(path.join(tmpdir(),'reader-full-gitlinks-'));
+  try {
+    const emptyConfig=path.join(temp,'empty-git-config');writeFileSync(emptyConfig,'');
+    const hooks=path.join(temp,'empty-hooks');mkdirSync(hooks);
+    const env={...Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('GIT_'))),
+      PATH:path.dirname(process.execPath)+path.delimiter+process.env.PATH,
+      GIT_CONFIG_GLOBAL:emptyConfig,GIT_CONFIG_SYSTEM:emptyConfig,GIT_ALLOW_PROTOCOL:'file',GIT_TERMINAL_PROMPT:'0',RUNNER_TEMP:temp};
+    const git=(cwd,args)=>execFileSync('git',['-c','protocol.file.allow=always','-c','user.name=Reader synthetic QA','-c','user.email=qa@example.invalid','-c','commit.gpgsign=false','-c',`core.hooksPath=${hooks}`,...args],{cwd,env,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+    const entries=[
+      {name:'aspeak',url:'https://github.com/XUJiahua/aspeak.git'},
+      {name:'srtparse',url:'https://github.com/XUJiahua/srtparse.git'},
+      {name:'public/reader',url:'https://github.com/lwtlab/reader.git'},
+      {name:'unlisted',url:'https://example.invalid/unlisted.git'},
+    ];
+    const repositories=path.join(temp,'repositories');mkdirSync(repositories);
+    const targets=new Map();
+    for(const [i,entry]of entries.entries()){
+      const repo=path.join(repositories,String(i));mkdirSync(repo);git(repo,['init','--initial-branch=main']);
+      if(entry.name==='public/reader'){
+        mkdirSync(path.join(repo,'ci'));
+        writeFileSync(path.join(repo,'ci/recheck-candidate.mjs'),'export const fixtureMarker = "reviewed-gitlink";\n');
+      }else writeFileSync(path.join(repo,'authored.txt'),'Original synthetic submodule fixture.\n');
+      git(repo,['add','.']);git(repo,['commit','-m','Author synthetic pinned dependency']);
+      targets.set(entry.name,{repo,head:git(repo,['rev-parse','HEAD'])});
+      env[`GIT_CONFIG_KEY_${i}`]=`url.${pathToFileURL(repo).href}.insteadOf`;
+      env[`GIT_CONFIG_VALUE_${i}`]=entry.url;
+    }
+    env.GIT_CONFIG_COUNT=String(entries.length);
+    const parent=path.join(temp,'parent');mkdirSync(parent);git(parent,['init','--initial-branch=main']);
+    for(const entry of entries)git(parent,['submodule','add',entry.url,entry.name]);
+    git(parent,['commit','-am','Pin synthetic delivery dependencies']);
+    const delivery=targets.get('public/reader');
+    writeFileSync(path.join(delivery.repo,'ci/recheck-candidate.mjs'),'export const fixtureMarker = "unreviewed-default-branch";\n');
+    git(delivery.repo,['commit','-am','Advance the remote default branch']);
+    assert.notEqual(git(delivery.repo,['rev-parse','HEAD']),delivery.head);
+    git(temp,['clone','--no-local',parent,'source']);
+    const source=path.join(temp,'source');
+    for(const entry of entries)assert.equal(existsSync(path.join(source,entry.name,'.git')),false);
+    // Execute the actual workflow shell step through its unchanged private-output
+    // wrapper. Only process-local URL rewrites point Git at authored local repos.
+    symlinkSync(fileURLToPath(new URL('.',import.meta.url)),path.join(temp,'ci'),'junction');
+    const prepared=spawnSync('bash',['-c',command],{cwd:temp,env,encoding:'utf8',timeout:30000});
+    assert.equal(prepared.status,0,prepared.stderr);
+    const imported=spawnSync(process.execPath,['--input-type=module','-e',
+      'const m=await import("./public/reader/ci/recheck-candidate.mjs");if(m.fixtureMarker!=="reviewed-gitlink")throw Error("Wrong public dependency revision");'],
+      {cwd:source,env,encoding:'utf8',timeout:10000});
+    assert.equal(imported.status,0,imported.stderr);
+    for(const entry of entries.filter(entry=>entry.name!=='unlisted'))
+      assert.equal(git(path.join(source,entry.name),['rev-parse','HEAD']),targets.get(entry.name).head);
+    assert.equal(existsSync(path.join(source,'unlisted/.git')),false,'Unlisted submodules must stay uninitialized');
+    assert.equal(git(source,['status','--porcelain']),'');
+  } finally {rmSync(temp,{recursive:true,force:true});}
 });
 test('manual discovery uses the default-branch controller and cannot enter source execution',()=>{
   const yaml=readFileSync(new URL('../.github/workflows/reader-private-verify.yml',import.meta.url),'utf8');
