@@ -1,15 +1,34 @@
 {
   "linux-x64": {
     "os": "ubuntu-22.04",
-    "run_id": 46314855171,
-    "artifact_id": 15333027647,
-    "artifact_name": "reader-linux-x64-candidate",
-    "archive_digest": "sha256:675eb9c661905f76c2675c0c6861be70e0564a6e65fa849895b2cc71ff663b6c",
-    "source_ref": "cadda87438c34e950b94e1d88d3059fe0aef7bba",
-    "workflow_ref": "6bfc911e734020212e7c3ab61aea886e5a7902a2",
-    "version": "0.26.3",
+    "run_id": 46604710979,
+    "attempt": 1,
+    "artifact_id": 15466951432,
+    "artifact_name": "reader-linux-x64-candidate-1",
+    "archive_digest": "sha256:b6e528d73692e604695cd169cc85daa8c13dc7177220ba2dc6096a94476bd108",
+    "source_ref": "21d47c14d997f7a635d8d9618f49db7aed6ef922",
+    "workflow_ref": "ccf3818126c487298b6ad03438a8c1516ea044e7",
+    "producer_kind": "desktop-recheck-v1",
+    "version": "0.26.4",
     "profile": "core",
-    "update_policy": "project-authenticated-v1"
+    "qa_source_ref": "21d47c14d997f7a635d8d9618f49db7aed6ef922",
+    "update_policy": "project-authenticated-v1",
+    "requalification": {
+      "checkpoint": {
+        "kind": "compiled",
+        "run_id": 46599757143,
+        "attempt": 1,
+        "artifact_id": 15465436770,
+        "artifact_name": "reader-linux-x64-unqualified-checkpoint-1",
+        "archive_digest": "sha256:405d6aa9362c9079bca5d1bb3b0abbc3eb1bcb26e74705531d3ee40a69332fe6",
+        "workflow_ref": "ccf3818126c487298b6ad03438a8c1516ea044e7",
+        "source_ref": "21d47c14d997f7a635d8d9618f49db7aed6ef922",
+        "receipt_sha256": "426f36af994fb7f28881452d39e2efe085c6f78340e8583723423932eb344ca6"
+      },
+      "qa_source_ref": "21d47c14d997f7a635d8d9618f49db7aed6ef922",
+      "contract_sha256": "b136c7a8f157fd11567d46b89fd12918a1d10fd5de7a38f8c2bf6dbef7a578bc",
+      "qualification_sha256": "99680c8203c39117600ac4e2cd8f60ad5083e21e9177f3b762f9d2d7baf3261d"
+    }
   },
   "darwin-arm64": {
     "os": "macos-15",

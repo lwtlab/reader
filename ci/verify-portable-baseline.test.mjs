@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { baselines, verifyBaseline } from './verify-portable-baseline.mjs';
+import { REQUALIFICATION_STEPS } from './requalification-contract.mjs';
 
 const upgradeBaselines = JSON.parse(readFileSync(new URL('./upgrade-baselines.json', import.meta.url), 'utf8'));
 const offlineBaselines = JSON.parse(readFileSync(new URL('./offline-baselines.json', import.meta.url), 'utf8'));
@@ -17,7 +18,25 @@ for (const target of Object.keys(approved)) {
       artifact: { id: baseline.artifact_id, name: baseline.artifact_name, workflow_run: { id: baseline.run_id, head_sha: baseline.workflow_ref }, digest: baseline.archive_digest, expired: false },
       jobs: [{ name: target, conclusion: 'success', steps: [{ name: 'Upload verified candidate artifacts only', conclusion: 'success' }] }],
     };
-    const invoke = item => verifyBaseline(target, item.run, item.artifact, item.jobs, approved);
+    if (baseline.producer_kind === 'desktop-recheck-v1') {
+      // The live reviewed table can contain both historical producers and new
+      // cloud qualifications. Give each its actual producer contract rather
+      // than pretending that a requalified tuple came from compilation.
+      const checkpoint = baseline.requalification.checkpoint;
+      const steps = names => names.map((name, i) => ({ name, number: i + 1, status: 'completed', conclusion: 'success' }));
+      valid.run.path = '.github/workflows/desktop-recheck.yml';
+      valid.run.event = 'workflow_run';
+      valid.run.run_attempt = baseline.attempt;
+      Object.assign(valid.jobs[0], { run_id: baseline.run_id, run_attempt: baseline.attempt, status: 'completed', steps: steps(REQUALIFICATION_STEPS) });
+      const imported = checkpoint.kind === 'imported-qualified';
+      valid.origin = {
+        run: { ...valid.run, id: checkpoint.run_id, run_attempt: checkpoint.attempt, event: 'workflow_dispatch', path: `.github/workflows/${imported ? 'desktop-checkpoint-import' : 'desktop-candidates'}.yml`, head_sha: checkpoint.workflow_ref },
+        jobs: [{ name: `${imported ? 'import-' : 'compile-'}${target}`, run_id: checkpoint.run_id, run_attempt: checkpoint.attempt, status: 'completed', conclusion: 'success', steps: steps(imported
+          ? ['Verify original qualified producer', 'Encrypt imported qualified checkpoint', 'Upload encrypted unqualified build checkpoint']
+          : ['Build unsigned candidates without publishing', 'Prepare checksums', 'Encrypt unqualified build checkpoint', 'Upload encrypted unqualified build checkpoint']) }],
+      };
+    }
+    const invoke = item => verifyBaseline(target, item.run, item.artifact, item.jobs, approved, item.origin);
     assert.equal(invoke(valid), baseline);
     for (const mutate of [
       item => { item.run.head_repository.full_name = 'foreign/fork'; },
@@ -29,6 +48,16 @@ for (const target of Object.keys(approved)) {
       item => { item.artifact.workflow_run.id++; },
       item => { item.artifact.expired = true; },
       item => { item.artifact.digest = 'sha256:' + '0'.repeat(64); },
+    ]) {
+      const changed = structuredClone(valid); mutate(changed); assert.throws(() => invoke(changed));
+    }
+    if (valid.origin) for (const mutate of [
+      item => { delete item.origin; },
+      item => { item.run.run_attempt++; },
+      item => { item.origin.run.id++; },
+      item => { item.origin.run.run_attempt++; },
+      item => { item.origin.jobs[0].steps.at(-1).conclusion = 'skipped'; },
+      item => { item.jobs[0].steps.find(step => step.name === 'Audit final candidate files before upload').conclusion = 'failure'; },
     ]) {
       const changed = structuredClone(valid); mutate(changed); assert.throws(() => invoke(changed));
     }
