@@ -11,93 +11,93 @@
     "ios": null
   },
   "desktop": {
-    "version": "0.26.3",
+    "version": "0.26.4",
     "updatePolicy": "authenticated",
-    "releaseUrl": "https://github.com/lwtlab/reader/releases/tag/desktop/v0.26.3",
-    "checksumsUrl": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/SHA256SUMS",
+    "releaseUrl": "https://github.com/lwtlab/reader/releases/tag/desktop/v0.26.4",
+    "checksumsUrl": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/SHA256SUMS",
     "assets": [
       {
         "platform": "linux",
         "arch": "x64",
         "profile": "core",
-        "name": "Reader-0.26.3-linux-x64-core.AppImage",
-        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/Reader-0.26.3-linux-x64-core.AppImage",
-        "sha256": "e741a3a938a450134d38e90c949c1d3c796b9bc004f8745308e84cc489fa4e66",
-        "bytes": 268999289
+        "name": "Reader-0.26.4-linux-x64-core.AppImage",
+        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/Reader-0.26.4-linux-x64-core.AppImage",
+        "sha256": "4dd89fb4b9c1f5459eda629cfc06e6e1009404254ab0af4c5aabd98bc4c6be73",
+        "bytes": 268999302
       },
       {
         "platform": "linux",
         "arch": "x64",
         "profile": "core",
-        "name": "Reader-0.26.3-linux-x64-core.deb",
-        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/Reader-0.26.3-linux-x64-core.deb",
-        "sha256": "10032b6984369381692f7bb0ba10dd3646f0e886a62316accc90dc2d4255b2a0",
-        "bytes": 284017000
+        "name": "Reader-0.26.4-linux-x64-core.deb",
+        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/Reader-0.26.4-linux-x64-core.deb",
+        "sha256": "f5e102542a27f711caa10b308dbe875cf9674d606efdac5e6fa9855f164cf926",
+        "bytes": 284017960
       },
       {
         "platform": "darwin",
         "arch": "arm64",
         "profile": "core",
-        "name": "Reader-0.26.3-mac-arm64-core.dmg",
-        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/Reader-0.26.3-mac-arm64-core.dmg",
-        "sha256": "9589f9860f92de375100b6cb66f3af0d31057f4182eb65c6ab1f496a90a7a62a",
-        "bytes": 317542155
+        "name": "Reader-0.26.4-mac-arm64-core.dmg",
+        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/Reader-0.26.4-mac-arm64-core.dmg",
+        "sha256": "bf8a173daee9f2d95b22aca2320fbfd813e20903255137c8bcd07873a68ca923",
+        "bytes": 317541340
       },
       {
         "platform": "darwin",
         "arch": "arm64",
         "profile": "core",
-        "name": "Reader-0.26.3-mac-arm64-core.zip",
-        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/Reader-0.26.3-mac-arm64-core.zip",
-        "sha256": "2f3b19ec5efe6d45a1afb571aa755a57546011ca50e46c0a31222529cac6ae8a",
-        "bytes": 310510606
+        "name": "Reader-0.26.4-mac-arm64-core.zip",
+        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/Reader-0.26.4-mac-arm64-core.zip",
+        "sha256": "add0c432349e48aa49bfe3f59ce30008ba88d5d9d300b40233196c9585c44e79",
+        "bytes": 310511068
       },
       {
         "platform": "darwin",
         "arch": "x64",
         "profile": "core",
-        "name": "Reader-0.26.3-mac-x64-core.dmg",
-        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/Reader-0.26.3-mac-x64-core.dmg",
-        "sha256": "7738ba1dbc07f09165f9c7379fc4f5ad4ff511ef65666d8ecba0e499caf750fc",
-        "bytes": 330331298
+        "name": "Reader-0.26.4-mac-x64-core.dmg",
+        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/Reader-0.26.4-mac-x64-core.dmg",
+        "sha256": "48e07bf7b3eebdbbffe7ce14f6dabe05724422a045edba647179d1d453254606",
+        "bytes": 330309626
       },
       {
         "platform": "darwin",
         "arch": "x64",
         "profile": "core",
-        "name": "Reader-0.26.3-mac-x64-core.zip",
-        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/Reader-0.26.3-mac-x64-core.zip",
-        "sha256": "0935b850c7ecd0beb1b4c2c125a169d707a5e70466207990cf7cf9fbc9e142ec",
-        "bytes": 323106214
+        "name": "Reader-0.26.4-mac-x64-core.zip",
+        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/Reader-0.26.4-mac-x64-core.zip",
+        "sha256": "ede4937e27033c927b147ca42d30326857d24ac6bc35b6ea451594e757ebfca8",
+        "bytes": 323106782
       },
       {
         "platform": "win32",
         "arch": "x64",
         "profile": "core",
-        "name": "Reader-0.26.3-win-x64-core-portable.exe",
-        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/Reader-0.26.3-win-x64-core-portable.exe",
-        "sha256": "ebae8e34a1ee7bd94a1037b64c99da13c081026620daa8179bca875a871edc06",
-        "bytes": 288868163
+        "name": "Reader-0.26.4-win-x64-core-portable.exe",
+        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/Reader-0.26.4-win-x64-core-portable.exe",
+        "sha256": "a1df8131b2fac52bf4eb0f46d88ed774c86ddf0319e914d1ffcfa43c08e8f85d",
+        "bytes": 288873810
       },
       {
         "platform": "win32",
         "arch": "x64",
         "profile": "core",
-        "name": "Reader-0.26.3-win-x64-core-setup.exe",
-        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.3/Reader-0.26.3-win-x64-core-setup.exe",
-        "sha256": "a7c56f3608ade4dc6fe2752c7c1a1cda78a99e1f1d696d1186a40c27833ce5b2",
-        "bytes": 227096941
+        "name": "Reader-0.26.4-win-x64-core-setup.exe",
+        "url": "https://github.com/lwtlab/reader/releases/download/desktop/v0.26.4/Reader-0.26.4-win-x64-core-setup.exe",
+        "sha256": "fb7f242b3ee42654b5f03f1d3b0cf1894af9bd596ffeb760067e0c15efb3d7b5",
+        "bytes": 227099584
       }
     ]
   },
   "extension": null,
   "extensionUnpacked": {
-    "version": "0.26.3",
-    "desktopVersion": "0.26.3",
-    "releaseUrl": "https://github.com/lwtlab/reader/releases/tag/extension/v0.26.3",
-    "name": "reader-clipper-v0.26.3.zip",
-    "url": "https://github.com/lwtlab/reader/releases/download/extension/v0.26.3/reader-clipper-v0.26.3.zip",
-    "sha256": "e51de4a7d41077c5ae61d0950bf14aa6d59af7c61e528338fc0becaaf3afd09a",
-    "bytes": 309263
+    "version": "0.26.4",
+    "desktopVersion": "0.26.4",
+    "releaseUrl": "https://github.com/lwtlab/reader/releases/tag/extension/v0.26.4",
+    "name": "reader-clipper-v0.26.4.zip",
+    "url": "https://github.com/lwtlab/reader/releases/download/extension/v0.26.4/reader-clipper-v0.26.4.zip",
+    "sha256": "a1bc9ecdf42e91338f1ec6c5a7937cdd0dc7fb5ec7f884b85691f9f01c6ac1da",
+    "bytes": 309271
   }
 }
