@@ -54,7 +54,7 @@
     }
   },
   "win32-x64": {
-    "qa_source_ref": "43c8619c5dd88f7e1df6d6ba255b28dd792d400f",
+    "qa_source_ref": "77ab176cc0eca68b884c004aaec270efd8306ec6",
     "from": {
       "os": "windows-latest",
       "run_id": 46375972367,
