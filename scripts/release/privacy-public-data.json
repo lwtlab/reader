@@ -3177,6 +3177,17 @@
       "fileSha256": "6276d63897afa6747c4b3491eea9ae532747bcd863a2f17eff57090e3a503f39",
       "source": "https://github.com/lwtlab/lwt-core/commit/cadda87438c34e950b94e1d88d3059fe0aef7bba",
       "reason": "Exact cadda production browser module and blocked Windows ASAR member have identical full-file SHA-256. TypeScript AST confirms the previously reviewed Transformers 3.8.1 fragment lies in a PropertyAccessExpression assignment to a NewExpression, not a string credential. Full-file and fragment digests are both required; changed output, other values and other members remain blocked."
+    },
+    {
+      "id": "reader-browser-account-sync-0264-assignment-fragment",
+      "rule": "generic-api-key",
+      "sha256": "4dd8f006b84f77a686412a162d8725bf27d6ad91b1f9769f99fd2231a24314db",
+      "suffix": "browser-account-sync-PK6UCSO7.js",
+      "fileSha256": "0f9857ce2a735235bf780712fe83598984afc38969e230aad20de03d52cb2fcd",
+      "source": "https://github.com/lwtlab/lwt-core/commit/21d47c14d997f7a635d8d9618f49db7aed6ef922",
+      "owner": "first-party",
+      "provenance": "Source-derived Browser replica initialization in lib/app-runtime/browser-change-inbox.ts:104; exact Mac --web rebuild and failed Windows ASAR member have identical full-file SHA-256.",
+      "reason": "TypeScript AST confirms this exact 14-byte span at offset 8120 crosses a PropertyAccessExpression assignment to a NewExpression, not a string credential. The source map binds it to first-party replica initialization, not Transformers or another third-party dependency. The existing reviewed-data envelope is only a matching format: complete file digest, exact fragment digest, rule and basename suffix are all required; changed output, other values, other members, headers and tails remain blocked."
     }
   ]
 }
