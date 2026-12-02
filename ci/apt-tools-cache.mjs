@@ -11,7 +11,7 @@ const PACKAGE = /^[a-z0-9][a-z0-9+.-]*(?::[a-z0-9][a-z0-9-]*)?(?:=[A-Za-z0-9.+:~
 const DEB = /^[a-z0-9][A-Za-z0-9.+:%~_-]*\.deb$/;
 const MIRROR_URI = 'mirror+file:/etc/apt/apt-mirrors.txt';
 const SAFE = ['-o', 'Acquire::AllowInsecureRepositories=false', '-o', 'Acquire::AllowDowngradeToInsecureRepositories=false', '-o', 'Acquire::AllowWeakRepositories=false', '-o', 'APT::Get::AllowUnauthenticated=false', '-o', 'Acquire::Check-Valid-Until=true', '-o', 'Acquire::https::Verify-Peer=true', '-o', 'Acquire::https::Verify-Host=true', '-o', 'APT::Update::Error-Mode=any'];
-const DEFAULT_PATHS = { os: '/etc/os-release', config: '/etc/apt', keyrings: '/usr/share/keyrings', lists: '/var/lib/apt/lists', status: '/var/lib/dpkg/status', updates: '/var/lib/dpkg/updates', apt: '/usr/bin/apt-get', dpkg: '/usr/bin/dpkg', sudo: '/usr/bin/sudo', install: '/usr/bin/install', rootUid: 0 };
+const DEFAULT_PATHS = { os: '/etc/os-release', config: '/etc/apt', keyrings: '/usr/share/keyrings', lists: '/var/lib/apt/lists', status: '/var/lib/dpkg/status', updates: '/var/lib/dpkg/updates', apt: '/usr/bin/apt-get', dpkg: '/usr/bin/dpkg', sudo: '/usr/bin/sudo', install: '/usr/bin/install', mktemp: '/usr/bin/mktemp', chmod: '/usr/bin/chmod', rm: '/usr/bin/rm', publicTemp: '/var/tmp', rootUid: 0 };
 const sha = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value);
 function context({ env = process.env, run = execFileSync, paths = {} } = {}) {
@@ -45,7 +45,7 @@ function context({ env = process.env, run = execFileSync, paths = {} } = {}) {
 }
 function ownedDirectory(directory, c, create = false) {
   const resolved = path.resolve(directory); assert(resolved.startsWith(c.temp + path.sep) && !/[\r\n]/.test(resolved));
-  if (create) { assert.equal(realpathSync(path.dirname(resolved)), path.dirname(resolved), 'Owned parent cannot redirect'); mkdirSync(resolved, { mode: 0o755 }); chmodSync(resolved, 0o755); }
+  if (create) { assert.equal(realpathSync(path.dirname(resolved)), path.dirname(resolved), 'Owned parent cannot redirect'); mkdirSync(resolved, { mode: 0o700 }); chmodSync(resolved, 0o700); }
   assert.equal(realpathSync(resolved), resolved, 'Owned directory cannot redirect');
   const s = lstatSync(resolved); assert(s.isDirectory() && !s.isSymbolicLink());
   return resolved;
@@ -216,15 +216,42 @@ export function verifyFreshAptState(state, options = {}) {
   assert.deepEqual(snapshot(c), record.snapshot, 'APT state changed while verifying');
   return { status: 'PASS', phase: record.phase, key: record.key, packages: record.packages, profileKey: record.profileKey, planSha256: record.planSha256 };
 }
-function debFiles(directory, plan, { permitMissing = false, rootUid } = {}) {
+function debFiles(directory, plan, { permitMissing = false, rootUid, allowAptRuntime = false } = {}) {
   const wanted = new Map(plan.map(item => [item.filename, item])); const found = [];
   for (const name of readdirSync(directory).sort()) {
+    if (allowAptRuntime && ['lock', 'partial'].includes(name)) { const s = lstatSync(path.join(directory, name)); assert(!s.isSymbolicLink()); if (name === 'lock') assert(s.isFile() && s.nlink === 1 && s.size === 0); else assert(s.isDirectory()); continue; }
     const item = wanted.get(name); assert(item && DEB.test(name), 'Unexpected APT cache member');
     const filename = path.join(directory, name), data = bytes(filename, item.bytes);
-    if (rootUid !== undefined) assert.equal(lstatSync(filename).uid, rootUid, 'Fresh APT archive must be root-owned');
+    if (rootUid !== undefined) { const s = lstatSync(filename); assert.equal(s.uid, rootUid, 'Fresh APT archive must be root-owned'); assert.equal(s.mode & 0o777, 0o644, 'Fresh root APT files must be mode 0644'); }
     assert.equal(data.length, item.bytes, 'APT cache size mismatch'); assert.equal(sha(data), item.sha256, 'APT cache SHA256 mismatch'); found.push([item, data]);
   }
   if (!permitMissing) assert.equal(found.length, plan.length, 'Incomplete exact APT cache'); return found;
+}
+function withPublicArchive(c, operation) {
+  const parent = path.resolve(c.p.publicTemp); assert.equal(realpathSync(parent), parent, 'Public archive parent cannot redirect');
+  let ancestor = parent;
+  while (true) { assert((statSync(ancestor).mode & 0o001) !== 0, 'APT sandbox must traverse public archive parents'); const next = path.dirname(ancestor); if (next === ancestor) break; ancestor = next; }
+  const namespace = c.privileged(c.p.mktemp, ['-d', '--', path.join(parent, 'reader-public-apt.XXXXXXXXXX')]).trim();
+  assert.equal(path.dirname(namespace), parent); assert(/^reader-public-apt\.[A-Za-z0-9]{10}$/.test(path.basename(namespace))); assert.equal(realpathSync(namespace), namespace);
+  const original = lstatSync(namespace); assert(original.isDirectory() && !original.isSymbolicLink() && original.uid === c.p.rootUid && (original.mode & 0o777) === 0o700, 'Fresh root-owned public archive namespace required');
+  let failure;
+  try {
+    c.privileged(c.p.chmod, ['0755', '--', namespace]);
+    const current = lstatSync(namespace); assert.equal(current.ino, original.ino); assert.equal(current.dev, original.dev); assert.equal(current.uid, c.p.rootUid); assert.equal(current.mode & 0o777, 0o755);
+    const archive = path.join(namespace, 'archives');
+    c.privileged(c.p.install, ['-d', '-o', 'root', '-g', 'root', '-m', '0755', archive]);
+    assert.equal(realpathSync(archive), archive); const created = lstatSync(archive); assert(created.isDirectory() && created.uid === c.p.rootUid && (created.mode & 0o777) === 0o755);
+    return operation(archive);
+  } catch (error) { failure = error; throw error; }
+  finally {
+    try {
+      timed(c, 'cleanupMs', () => {
+        const current = lstatSync(namespace); assert.equal(realpathSync(namespace), namespace); assert(current.isDirectory() && !current.isSymbolicLink()); assert.equal(current.ino, original.ino); assert.equal(current.dev, original.dev); assert.equal(current.uid, c.p.rootUid);
+        c.privileged(c.p.rm, ['-rf', '--', namespace]);
+        assert.throws(() => lstatSync(namespace), error => error.code === 'ENOENT', 'Owned public archive cleanup must complete');
+      });
+    } catch (cleanupError) { if (failure) { failure.cause ??= cleanupError; } else throw cleanupError; }
+  }
 }
 export function installAptTools({ state, cacheDir, output: out, ...options }) {
   assert(!Object.hasOwn(options, 'noInstallRecommends'), 'Install policy comes only from the original plan');
@@ -234,14 +261,12 @@ export function installAptTools({ state, cacheDir, output: out, ...options }) {
   try { lstatSync(cacheDir); } catch (e) { if (e.code !== 'ENOENT') throw e; assert.equal(realpathSync(path.dirname(cacheDir)), path.resolve(path.dirname(cacheDir))); mkdirSync(cacheDir, { mode: 0o700 }); }
   cacheDir = ownedDirectory(cacheDir, c); assert(![state, path.join(state, 'plan-archives'), path.join(state, 'archives')].includes(cacheDir));
   const cached = timed(c, 'restoreVerifyMs', () => debFiles(cacheDir, record.plan, { permitMissing: readdirSync(cacheDir).length === 0 }));
-  let ancestor = state; while (true) { assert((statSync(ancestor).mode & 0o001) !== 0, 'APT sandbox must traverse owned archive parents'); const parent = path.dirname(ancestor); if (parent === ancestor) break; ancestor = parent; }
-  const archive = path.join(state, 'archives'); assert(!readdirSync(state).includes('archives'), 'Fresh installation archive required');
-  c.privileged(c.p.install, ['-d', '-o', 'root', '-g', 'root', '-m', '0755', archive]);
-  assert.equal(realpathSync(archive), archive); assert.equal(statSync(archive).uid, c.p.rootUid);
+  const { verified, after } = withPublicArchive(c, archive => {
   timed(c, 'copyMs', () => { for (const [item, data] of cached) {
     const stage = path.join(state, `verified-${item.filename}`); writeFileSync(stage, data, { flag: 'wx', mode: 0o600 });
     c.privileged(c.p.install, ['-o', 'root', '-g', 'root', '-m', '0644', stage, path.join(archive, item.filename)]);
   } });
+  debFiles(archive, record.plan, { permitMissing: cached.length === 0, rootUid: c.p.rootUid });
   timed(c, 'downloadMs', () => c.privileged(c.p.apt, [...SAFE, ...archiveArgs(archive), '--download-only', ...requestArgs(record)]));
   // APT owns these runtime entries; they never enter the saved cache.
   const entries = readdirSync(archive); for (const name of entries.filter(name => ['lock', 'partial'].includes(name))) {
@@ -253,10 +278,21 @@ export function installAptTools({ state, cacheDir, output: out, ...options }) {
     assert(DEB.test(name)); const data = bytes(path.join(archive, name)); writeFileSync(path.join(selected, name), data, { flag: 'wx', mode: 0o600 });
   }
   const verified = timed(c, 'downloadVerifyMs', () => debFiles(selected, record.plan));
+  // APT may have downloaded as _apt. Rebuild from the exact verified bytes so
+  // that its sandbox user cannot alter any final file before installation.
+  timed(c, 'rootImportMs', () => {
+    for (const [item, data] of verified) {
+      const stage = path.join(state, `root-import-${item.filename}`); writeFileSync(stage, data, { flag: 'wx', mode: 0o600 });
+      c.privileged(c.p.install, ['-o', 'root', '-g', 'root', '-m', '0644', stage, path.join(archive, item.filename)]);
+    }
+    debFiles(archive, record.plan, { rootUid: c.p.rootUid, allowAptRuntime: true });
+  });
   verifyFreshAptState(state, options);
   timed(c, 'installMs', () => c.privileged(c.p.apt, [...SAFE, ...archiveArgs(archive), ...requestArgs(record)]));
   const after = snapshot(c); assert.deepEqual(after.configuration, record.snapshot.configuration); assert.deepEqual(after.indexes, record.snapshot.indexes);
   assert.deepEqual(resolve(c, record, path.join(state, 'plan-archives')), [], 'APT did not satisfy the original package request');
+  return { verified, after };
+  });
   for (const [item, data] of verified) if (!cached.length) writeFileSync(path.join(cacheDir, item.filename), data, { flag: 'wx', mode: 0o600 });
   debFiles(cacheDir, record.plan);
   record.phase = 'installed'; record.snapshot = after; record.timings = { ...record.timings, ...c.timings }; record.cache = { status: cached.length ? 'HIT' : 'MISS', files: verified.length, restoredBytes: cached.reduce((n, [item]) => n + item.bytes, 0), downloadedBytes: cached.length ? 0 : record.plan.reduce((n, item) => n + item.bytes, 0) }; save(state, record);
@@ -289,5 +325,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
     if (command === 'plan') { assert(flags['--packages-json'] && !flags['--cache-dir']); result = planAptTools({ state: flags['--state'], packages: JSON.parse(bytes(flags['--packages-json'])), noInstallRecommends: flags['--no-install-recommends'] ?? false, output: flags['--output'] }); }
     else { assert.equal(command, 'install'); assert(!flags['--packages-json'] && !flags['--no-install-recommends']); result = installAptTools({ state: flags['--state'], cacheDir: flags['--cache-dir'], output: flags['--output'] }); }
     console.log(json(result));
-  } catch (error) { retainCliFailure(error); const stages = ['updateMs', 'resolveMs', 'restoreVerifyMs', 'copyMs', 'downloadMs', 'downloadVerifyMs', 'installMs']; console.error(json({ status: 'REJECTED', stage: stages.includes(error.aptStage) ? error.aptStage : 'CONTRACT', reason: 'Public APT cache preparation rejected' })); process.exitCode = 1; }
+  } catch (error) { retainCliFailure(error); const stages = ['updateMs', 'resolveMs', 'restoreVerifyMs', 'copyMs', 'downloadMs', 'downloadVerifyMs', 'rootImportMs', 'installMs', 'cleanupMs']; console.error(json({ status: 'REJECTED', stage: stages.includes(error.aptStage) ? error.aptStage : 'CONTRACT', reason: 'Public APT cache preparation rejected' })); process.exitCode = 1; }
 }
