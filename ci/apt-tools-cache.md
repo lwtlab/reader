@@ -16,7 +16,7 @@ is required; the helper never silently changes the requested plan. Ubuntu 24.04 
 arm64 are supported. Package downloads must originate from the Ubuntu archive,
 security or ports domains. The hosted runner's exact `mirror+file:/etc/apt/apt-mirrors.txt` transport is
 also supported. Its physical, independent regular list is read and hashed into
-the key and snapshot. List entries must be public HTTP(S) Ubuntu archive roots;
+the per-job snapshot. List entries must be public HTTP(S) Ubuntu archive roots;
 only the official priority/arch/codename/component/lang/suite/type metadata is
 accepted. Credentials, unknown protocols/origins/paths, filesystem redirects and links are
 rejected. APT's logical `mirror+file:.../pool/...` URI is retained verbatim and
@@ -94,13 +94,22 @@ The resulting installed proof records the expected post-install dpkg state and
 requires the original package request to need no further downloads. It is valid
 only while those installed inputs remain unchanged.
 
-The exact key binds the helper, schema, OS/architecture, APT version, source,
-keyring and preference/configuration bytes, package request/options and the full
-resolved URI/filename/size/SHA256 closure. A newly selected security/updates
+The exact download key binds the helper, schema, OS/architecture, APT version,
+package request/options and the full resolved URI/filename/size/SHA256 closure.
+It identifies untrusted raw public deb bytes, not an installed host or repository
+trust receipt. Whole-machine source/keyring/preference configuration is excluded
+from this transport key: each job independently validates its fresh signed
+configuration and records the full configuration/index/dpkg snapshot, which must
+remain unchanged within that job. Different legal fresh configurations may share
+identical approved package bytes; changing this job's configuration still fails
+`verifyFreshAptState`. Mirrorlist contents remain strictly validated and snapshotted
+even when the download closure is unchanged. A newly selected security/updates
 version or dependency creates a new key. Runner image version is recorded for
 measurement but does not prevent reusing identical public downloads. Fresh index
 bytes are checked for state stability but not included in the cache key, so an
-unrelated repository update does not evict unchanged package bytes.
+unrelated repository update does not evict unchanged package bytes. The v1 flat
+cache format is unchanged; the helper content digest separates the revised key
+algorithm from old keys. There are no legacy imports or broad restore keys.
 
 ## Integration and measurements
 
@@ -132,6 +141,10 @@ The plan archives directory accepts only APT's own regular empty `lock` and real
 empty-directory claim. Any `.deb` or unrelated entry there is rejected. The
 `partial` directory may retain APT's `_apt`-owned 0700 permissions. Actual Ubuntu
 behavior remains subject to the tools-only hosted diagnostic.
+
+Plan stdout includes only bounded component SHA256 digests for the transport,
+per-job configuration and helper, for private workflow diagnostics; raw
+configuration or paths are not added. These digests grant no trust or qualification.
 
 Cache-service transfer timing belongs to the calling workflow. Download byte
 counts describe the package closure missing from the validated cache, excluding
@@ -179,3 +192,14 @@ Authored tests with a real mode-0700 state ancestor verify separate public
 archives, intact private permissions, root import before install and cleanup on
 success/failure. A new actual hosted cold/warm run is still required; the old
 failure is not relabelled as a pass.
+
+Original retained logs show two distinct kinds of MISS. Run `46845505653/1`
+correctly had 104 files because it additionally downloaded a new `libssh-4` version,
+compared with the 103-file cold run `46836560377/1`. By contrast, controlled run
+`46849030029/1` had the exact same 103 records, bytes and plan digest as that cold
+run, with the same helper/APT/request/profile, but a different old key because the
+key included whole-machine configuration. This change removes only that unrelated
+configuration component from the download identity. All original whole jobs
+remain FAIL and their actual successful MISS installations retain separate
+identities; no old MISS is relabelled as a HIT. A subsequent fresh cold/warm run
+measures this recipe independently.
