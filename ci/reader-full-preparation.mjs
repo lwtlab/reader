@@ -215,12 +215,13 @@ export function runBrowserAptShim(args, { env = process.env, run = spawnSync, st
     const packages = args.slice(3); assert(packages.length > 0 && packages.length <= 128 && packages.every(name => packageName.test(name)) && new Set(packages).size === packages.length);
     const captureFile = path.join(state, 'apt-capture.json'); assert(!existsSync(captureFile));
     const result = run('/usr/bin/apt-get', args, { env: toolEnvironment(env), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000, maxBuffer: 8 * 1024 * 1024 });
-    assert(Number.isSafeInteger(result.status) && !result.error && !result.signal);
+    // Ordinary APT failures are transparently forwarded; transport failures retain their native cause.
+    verifyToolResult(result, {}, Number.isSafeInteger(result.status) ? [result.status] : []);
     const output = String(result.stdout ?? ''), errors = String(result.stderr ?? '');
     put(captureFile, { schemaVersion: 1, kind: 'reader-browser-apt-plan-capture', nonce: context.nonce, args, packages,
       simulation: { exitCode: result.status, stdout: output, stderr: errors } });
     stdout(output); stderr(errors); return result.status;
-  } catch { stderr('Browser APT planning contract rejected.\n'); return 1; }
+  } catch (error) { retainPrivateFailure(new PreparationError('BROWSER_PLAN', undefined, error), env, 'browser-plan'); stderr('Browser APT planning contract rejected.\n'); return 1; }
 }
 async function captureBrowserPlan(c, pw, state) {
   state = guard('BROWSER_PLAN', () => owned(state, c.env, true));

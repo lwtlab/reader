@@ -69,6 +69,9 @@ to the same job, helper bytes and browser policy. The helper compares the actual
 `Inst` set with Playwright's exact finite response. Unsupported commands, absent/duplicate
 captures, APT errors, inconsistent counts and unrecognised output fail closed. It neither patches
 Playwright, reads its private dependency tables, simulates success nor changes global PATH.
+The shim forwards ordinary APT nonzero exit codes and output unchanged. Spawn errors, timeouts
+and termination signals instead retain their original native causes in the protected private log;
+its transport-rejection response contains only the fixed contract message.
 The prepared dependency lane captures the full package set again and compares it with the
 installed APT proof before accepting a zero-change result.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -308,4 +308,43 @@ test('real subprocess success, exit, ENOENT and SIGTERM retain native status and
   assert(detail.includes(unsafe));
   assert(detail.includes('ENOENT')); assert(detail.includes('"status":null')); assert(detail.includes('"status":7'));
   if (process.platform !== 'win32') assert(detail.includes('"signal":"SIGTERM"'));
+});
+
+
+test('planning shim preserves real timeout and native transport causes privately while forwarding ordinary APT failures', async t => {
+  for (const kind of ['apt-exit', 'missing', ...(process.platform === 'win32' ? [] : ['timeout', 'signal'])]) {
+    const f = fixture(t), state = path.join(f.root, 'shim-transport');
+    await planBrowserDependencies({...f.options, state}); unlinkSync(path.join(state, 'apt-capture.json'));
+    const context = JSON.parse(readFileSync(path.join(state, 'context.json')));
+    const env = {...f.env, READER_BROWSER_APT_PLAN_STATE: state, READER_BROWSER_APT_PLAN_NONCE: context.nonce};
+    let stdout = '', stderr = '', actual;
+    const code = runBrowserAptShim(['install', '-s', '--no-install-recommends', ...required], {
+      env, stdout: text => {stdout += text;}, stderr: text => {stderr += text;},
+      run: (_binary, _args, options) => {
+        if (kind === 'apt-exit') actual = {status: 100, signal: null, stdout: 'AUTHORED APT OUT', stderr: 'AUTHORED APT ERR'};
+        if (kind === 'missing') actual = spawnSync(path.join(f.root, 'authored-missing-shim-transport'), [], options);
+        if (kind === 'timeout') actual = spawnSync(process.execPath, ['-e', "process.stdout.write('AUTHORED_TIMEOUT_CONTEXT');setInterval(()=>{},1000)"], {...options, timeout: 100});
+        if (kind === 'signal') actual = spawnSync(process.execPath, ['-e', "process.kill(process.pid,'SIGTERM')"], options);
+        return actual;
+      },
+    });
+    if (kind === 'apt-exit') {
+      assert.equal(code, 100); assert.equal(stdout, 'AUTHORED APT OUT'); assert.equal(stderr, 'AUTHORED APT ERR');
+      assert.equal(JSON.parse(readFileSync(path.join(state, 'apt-capture.json'))).simulation.exitCode, 100);
+      assert(!existsSync(path.join(f.root, 'reader-private-build.log')));
+    } else {
+      assert.equal(code, 1); assert.equal(stdout, ''); assert.equal(stderr, 'Browser APT planning contract rejected.\n');
+      assert.equal(actual.status, null); assert(!existsSync(path.join(state, 'apt-capture.json')));
+      const log = readFileSync(path.join(f.root, 'reader-private-build.log'), 'utf8');
+      const record = JSON.parse(log.trim().split('\n').at(-1));
+      assert.equal(record.failureCode, 'BROWSER_PLAN'); assert.equal(record.chain[1].status, null);
+      if (kind === 'missing') { assert.equal(actual.error.code, 'ENOENT'); assert.equal(record.chain[2].code, 'ENOENT'); }
+      if (kind === 'timeout') {
+        assert.equal(actual.error.code, 'ETIMEDOUT'); assert.equal(record.chain[2].code, 'ETIMEDOUT');
+        assert(log.includes('AUTHORED_TIMEOUT_CONTEXT'));
+      }
+      if (kind !== 'missing') { assert.equal(actual.signal, 'SIGTERM'); assert.equal(record.chain[1].signal, 'SIGTERM'); }
+      assert(!stderr.includes(f.root)); assert(!stderr.includes('AUTHORED_TIMEOUT_CONTEXT'));
+    }
+  }
 });
