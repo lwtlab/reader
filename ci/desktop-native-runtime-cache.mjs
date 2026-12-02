@@ -20,6 +20,17 @@ export function cacheGeneration(date = new Date()) {
   const year = date.getUTCFullYear(); assert(year >= 1000 && year <= 9999, 'Four-digit cache generation year required');
   return String(year) + String(date.getUTCMonth() + 1).padStart(2, '0');
 }
+const FAILURE_CODES = new Set(['ENV', 'IDENTITY', 'RUN', 'JOB', 'STEP', 'API', 'CONTRACT']);
+class NativeCacheContractError extends Error {
+  constructor(code) { super('Native runtime cache contract rejected'); assert(FAILURE_CODES.has(code)); this.failureCode = code; }
+}
+function guard(code, operation) {
+  try { return operation(); } catch (error) { if (error instanceof NativeCacheContractError) throw error; throw new NativeCacheContractError(code); }
+}
+async function producerRead(get, endpoint) {
+  try { return await get(endpoint); } catch (error) { if (error instanceof NativeCacheContractError) throw error; throw new NativeCacheContractError('API'); }
+}
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const positive = value => { assert(Number.isSafeInteger(value) && value > 0); return value; };
 const inputIdentity = identity => ({ inputs: identity.inputs, upstream: identity.upstream, platform: identity.compiler.platform, arch: identity.compiler.arch, backend: identity.backend });
 const shortTarget = value => { const target = value.replace(/^desktop-/, ''); assert(targets.includes(target)); return target; };
@@ -67,26 +78,50 @@ async function pages(get, endpoint, key, max = 400) {
   }
   throw Error('Incomplete native producer pagination');
 }
-export async function verifyProducer(proof, identity, get, phase = 'trusted') {
-  validateProof(proof, identity);
-  const run = await get(`repos/${REPO}/actions/runs/${proof.runId}/attempts/${proof.attempt}`);
-  assert.equal(run.id, proof.runId); assert.equal(run.run_attempt, proof.attempt); assert.equal(run.repository?.full_name, REPO); assert.equal(run.head_repository?.full_name, REPO);
-  assert.equal(run.path, WORKFLOW); assert.equal(run.event, 'workflow_dispatch'); assert.equal(run.head_branch, 'main'); assert.equal(run.head_sha, proof.workflowSha);
-  assert(['in_progress', 'completed'].includes(run.status), 'Producer execution has not started');
-  const jobs = await pages(get, `actions/runs/${proof.runId}/attempts/${proof.attempt}/jobs`, 'jobs');
-  const matches = jobs.filter(job => job.name === 'compile-' + shortTarget(identity.target)); assert.equal(matches.length, 1);
-  const job = matches[0]; positive(job.id); assert.equal(job.run_id, proof.runId); assert.equal(job.run_attempt, proof.attempt); assert.equal(job.head_sha, proof.workflowSha);
+export async function verifyProducer(proof, identity, get, phase = 'trusted', { pause = delay } = {}) {
+  guard('IDENTITY', () => validateProof(proof, identity));
+  const read = endpoint => producerRead(get, endpoint);
+  const run = await read(`repos/${REPO}/actions/runs/${proof.runId}/attempts/${proof.attempt}`);
+  guard('RUN', () => {
+    assert.equal(run.id, proof.runId); assert.equal(run.run_attempt, proof.attempt); assert.equal(run.repository?.full_name, REPO); assert.equal(run.head_repository?.full_name, REPO);
+    assert.equal(run.path, WORKFLOW); assert.equal(run.event, 'workflow_dispatch'); assert.equal(run.head_branch, 'main'); assert.equal(run.head_sha, proof.workflowSha);
+    assert(['in_progress', 'completed'].includes(run.status), 'Producer execution has not started');
+  });
   const required = phase === 'prepared' ? [PREPARE] : phase === 'audited' ? RUNTIME_STEPS.slice(0, 3) : RUNTIME_STEPS;
-  let number = 0;
-  for (const name of required) { const steps = job.steps.filter(step => step.name === name); assert.equal(steps.length, 1); const step = steps[0]; assert.equal(step.status, 'completed'); assert.equal(step.conclusion, 'success'); positive(step.number); assert(step.number > number); number = step.number; }
-  // A later unrelated app-build failure is outside the completed runtime scope.
-  return { run, job };
+  let jobId;
+  for (let observation = 0; observation < 4; observation++) {
+    let jobs;
+    try { jobs = await pages(read, `actions/runs/${proof.runId}/attempts/${proof.attempt}/jobs`, 'jobs'); }
+    catch (error) { if (error instanceof NativeCacheContractError) throw error; throw new NativeCacheContractError('JOB'); }
+    const job = guard('JOB', () => {
+      const matches = jobs.filter(job => job.name === 'compile-' + shortTarget(identity.target)); assert.equal(matches.length, 1);
+      const current = matches[0]; positive(current.id); jobId ??= current.id; assert.equal(current.id, jobId); assert.equal(current.run_id, proof.runId); assert.equal(current.run_attempt, proof.attempt); assert.equal(current.head_sha, proof.workflowSha); return current;
+    });
+    const pending = guard('STEP', () => {
+      let number = 0, waiting = false;
+      for (const name of required) {
+        const steps = job.steps.filter(step => step.name === name); assert.equal(steps.length, 1); const step = steps[0]; positive(step.number); assert(step.number > number); number = step.number;
+        if (step.status === 'completed') assert.equal(step.conclusion, 'success');
+        else { assert(['pending', 'queued', 'in_progress'].includes(step.status)); assert.equal(step.conclusion, null); waiting = true; }
+      }
+      return waiting;
+    });
+    // The prior step's completion can become visible after its successor starts.
+    // Each read still requires exact job identity and eventual successful scope.
+    if (!pending) return { run, job };
+    if (observation === 3) throw new NativeCacheContractError('STEP');
+    await pause(1000 * (observation + 1));
+  }
 }
-export async function producerProof(identity, target, env, get) {
-  validateIdentity(identity, target); assert.equal(env.GITHUB_REPOSITORY, REPO); assert.equal(env.GITHUB_REF, 'refs/heads/main'); assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch'); assert.equal(env.SOURCE_REF, identity.sourceSha);
-  const proof = { schemaVersion: 1, kind: 'reader-native-runtime-cache-trust', repository: REPO, workflow: WORKFLOW,
-    workflowSha: env.GITHUB_SHA, sourceSha: identity.sourceSha, runId: Number(env.GITHUB_RUN_ID), attempt: Number(env.GITHUB_RUN_ATTEMPT), ref: env.GITHUB_REF, event: env.GITHUB_EVENT_NAME, writerVerified: true, key: identity.key };
-  await verifyProducer(proof, identity, get, 'prepared'); return proof;
+export async function producerProof(identity, target, env, get, options) {
+  guard('IDENTITY', () => validateIdentity(identity, target));
+  const proof = guard('ENV', () => {
+    assert.equal(env.GITHUB_REPOSITORY, REPO); assert.equal(env.GITHUB_REF, 'refs/heads/main'); assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch'); assert.equal(env.SOURCE_REF, identity.sourceSha);
+    assert.match(env.GITHUB_SHA ?? '', SHA); positive(Number(env.GITHUB_RUN_ID)); positive(Number(env.GITHUB_RUN_ATTEMPT));
+    return { schemaVersion: 1, kind: 'reader-native-runtime-cache-trust', repository: REPO, workflow: WORKFLOW,
+      workflowSha: env.GITHUB_SHA, sourceSha: identity.sourceSha, runId: Number(env.GITHUB_RUN_ID), attempt: Number(env.GITHUB_RUN_ATTEMPT), ref: env.GITHUB_REF, event: env.GITHUB_EVENT_NAME, writerVerified: true, key: identity.key };
+  });
+  await verifyProducer(proof, identity, get, 'prepared', options); return proof;
 }
 export async function readCache(identity, cache) {
   validateIdentity(identity); directory(cache);
@@ -191,9 +226,9 @@ function output(values) { if (process.env.GITHUB_OUTPUT) for (const [key, value]
 async function main() {
   const [command, ...args] = process.argv.slice(2), options = {}; assert(args.length % 2 === 0);
   for (let i = 0; i < args.length; i += 2) { assert(['--identity', '--target', '--cache', '--output', '--audit-dir', '--decoded', '--project-dir', '--file', '--expected-key'].includes(args[i]) && !options[args[i]]); options[args[i]] = args[i + 1]; }
-  const identity = options['--identity'] ? validateIdentity(json(options['--identity']).value, options['--target'] ?? undefined) : undefined;
+  const identity = options['--identity'] ? guard('IDENTITY', () => validateIdentity(json(options['--identity']).value, options['--target'] ?? undefined)) : undefined;
   const token = process.env.GH_TOKEN ?? process.env.GITHUB_TOKEN;
-  const get = endpoint => { assert(token); return github(token)(endpoint + (endpoint.includes('?') ? '&' : '?') + 'read_nonce=' + randomUUID()); };
+  const get = endpoint => { guard('ENV', () => assert(token)); return github(token)(endpoint + (endpoint.includes('?') ? '&' : '?') + 'read_nonce=' + randomUUID()); };
   if (command === 'key') { assert(identity); output({ key: identity.key, supported: true, generation: cacheGeneration(), target: identity.target, backend: identity.backend }); }
   else if (command === 'producer') put(options['--output'], await producerProof(identity, options['--target'], process.env, get));
   else if (command === 'trust') { const result = await trustRuntimeCache({ identity, cache: options['--cache'], get, download: artifact => artifactDownload(artifact, token) }); if (result.proof) put(options['--output'], result.proof); output({ status: result.status }); }
@@ -203,4 +238,4 @@ async function main() {
   else throw Error('Unknown native runtime bridge command');
   console.log(JSON.stringify({ status: 'PASS', command }));
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(() => { console.error(JSON.stringify({ status: 'REJECTED', reason: 'Native runtime cache provenance or audit contract failed' })); process.exitCode = 1; });
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => { console.error(JSON.stringify({ status: 'REJECTED', failureCode: error instanceof NativeCacheContractError ? error.failureCode : 'CONTRACT', reason: 'Native runtime cache provenance or audit contract failed' })); process.exitCode = 1; });

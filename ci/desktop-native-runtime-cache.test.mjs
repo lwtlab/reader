@@ -49,6 +49,57 @@ test('producer identity uses actual main/manual run, exact compile job and compl
   f.job.steps[0].conclusion = 'skipped'; await assert.rejects(verifyProducer(f.producer, f.identity, f.get, 'prepared'));
 });
 
+test('live producer waits only for the exact predecessor to become successful', async t => {
+  const f = fixture(t), env = { GITHUB_REPOSITORY: 'lwtlab/reader', GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_SHA: f.producer.workflowSha, SOURCE_REF: f.identity.sourceSha, GITHUB_RUN_ID: '17', GITHUB_RUN_ATTEMPT: '1' };
+  for (const status of ['pending', 'queued', 'in_progress']) {
+    let reads = 0; const pauses = [];
+    const get = async endpoint => {
+      if (!endpoint.includes('/jobs?')) return f.get(endpoint);
+      const job = structuredClone(f.job); if (++reads === 1) Object.assign(job.steps[0], { status, conclusion: null });
+      return { total_count: 1, jobs: [job] };
+    };
+    assert.deepEqual(await producerProof(f.identity, 'linux-x64', env, get, { pause: async ms => { pauses.push(ms); } }), f.producer);
+    assert.equal(reads, 2); assert.deepEqual(pauses, [1000]);
+  }
+});
+
+test('live producer bounds pending observations and rejects terminal or changed identity immediately', async t => {
+  const f = fixture(t);
+  async function rejected(change, code, expectedReads, expectedPauses, phase = 'prepared') {
+    let reads = 0; const pauses = [];
+    const get = async endpoint => {
+      if (!endpoint.includes('/jobs?')) return f.get(endpoint);
+      const jobs = [structuredClone(f.job)]; change(jobs, ++reads); return { total_count: jobs.length, jobs };
+    };
+    await assert.rejects(verifyProducer(f.producer, f.identity, get, phase, { pause: async ms => { pauses.push(ms); } }), error => error.failureCode === code);
+    assert.equal(reads, expectedReads); assert.deepEqual(pauses, expectedPauses);
+  }
+  await rejected(jobs => Object.assign(jobs[0].steps[0], { status: 'in_progress', conclusion: null }), 'STEP', 4, [1000, 2000, 3000]);
+  for (const conclusion of ['failure', 'cancelled', 'skipped', 'timed_out', null]) await rejected(jobs => { jobs[0].steps[0].conclusion = conclusion; }, 'STEP', 1, []);
+  await rejected(jobs => Object.assign(jobs[0].steps[0], { status: 'queued', conclusion: 'success' }), 'STEP', 1, []);
+  await rejected(jobs => { jobs[0].steps.shift(); }, 'STEP', 1, []);
+  await rejected(jobs => { jobs[0].steps.push(structuredClone(jobs[0].steps[0])); }, 'STEP', 1, []);
+  for (const [field, value] of [['run_id', 18], ['run_attempt', 2], ['head_sha', 'd'.repeat(40)]]) await rejected(jobs => { jobs[0][field] = value; }, 'JOB', 1, []);
+  await rejected(jobs => { jobs.push(structuredClone(jobs[0])); jobs[1].id++; }, 'JOB', 1, []);
+  await rejected((jobs, read) => { if (read === 1) Object.assign(jobs[0].steps[0], { status: 'queued', conclusion: null }); else jobs[0].id++; }, 'JOB', 2, [1000]);
+  await rejected((jobs, read) => Object.assign(jobs[0].steps[0], read === 1 ? { status: 'queued', conclusion: null } : { status: 'completed', conclusion: 'failure' }), 'STEP', 2, [1000]);
+  await rejected(jobs => { Object.assign(jobs[0].steps[0], { status: 'queued', conclusion: null }); jobs[0].steps[2].conclusion = 'failure'; }, 'STEP', 1, [], 'audited');
+});
+
+test('producer failures identify a finite layer without exposing raw environment or API values', async t => {
+  const f = fixture(t), secret = 'authored-private-environment-value', env = { GITHUB_REPOSITORY: 'lwtlab/reader', GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_SHA: f.producer.workflowSha, SOURCE_REF: f.identity.sourceSha, GITHUB_RUN_ID: '17', GITHUB_RUN_ATTEMPT: '1' };
+  const rejects = async (promise, code) => assert.rejects(promise, error => error.failureCode === code && !error.message.includes(secret));
+  await rejects(producerProof({ ...f.identity, key: '0'.repeat(64) }, 'linux-x64', env, f.get), 'IDENTITY');
+  await rejects(producerProof(f.identity, 'linux-x64', { ...env, SOURCE_REF: secret }, f.get), 'ENV');
+  let jobReads = 0;
+  await rejects(verifyProducer(f.producer, f.identity, async endpoint => { if (endpoint.includes('/jobs?')) jobReads++; return { ...f.run, head_sha: 'd'.repeat(40) }; }), 'RUN'); assert.equal(jobReads, 0);
+  await rejects(verifyProducer(f.producer, f.identity, async () => { throw Error(secret); }), 'API');
+  const result = spawnSync(process.execPath, [helper, 'producer', '--identity', f.identityFile, '--target', 'linux-x64', '--output', path.join(f.dir, 'never-created-proof.json')], { encoding: 'utf8', timeout: 10000, env: { ...process.env, ...env, SOURCE_REF: secret, GH_TOKEN: '', GITHUB_TOKEN: '' } });
+  assert.notEqual(result.status, 0); const diagnostic = JSON.parse(result.stderr.trim());
+  assert.deepEqual(Object.keys(diagnostic).sort(), ['status', 'failureCode', 'reason'].sort()); assert.equal(diagnostic.status, 'REJECTED'); assert.equal(diagnostic.failureCode, 'ENV');
+  assert(!result.stderr.includes(secret)); assert(!result.stderr.includes(f.dir)); assert(!result.stdout.includes(secret));
+});
+
 test('four actual privacy scans bind exported bytes and decoded tree, then independent ZIP/API proof trusts provenance without asserting a HIT', async t => {
   const f = fixture(t), audits = path.join(f.dir, 'audits');
   await auditRuntimeCache({ cache: f.cache, decoded: f.decoded, output: audits, projectDir });
