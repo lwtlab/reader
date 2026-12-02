@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { aptRequestProfileKey } from './apt-tools-cache.mjs';
 import { diagnosePreparation, launchBrowsers, parseDependencyProbe, planBrowserDependencies, PREPARATION_TOOLS, prepareBrowsers, prepareDocker, prepareSystem, resolvePlaywright, runBrowserAptShim, SYSTEM_PACKAGES } from './reader-full-preparation.mjs';
 
 const host = { platform: 'linux', arch: 'x64', node: '24.22.0', os: 'ubuntu', version: '24.04' };
@@ -12,8 +13,8 @@ const key = 'reader-public-apt-v1-amd64-' + 'a'.repeat(64), hash = 'b'.repeat(64
 const versions = { chromium: '149.0.7827.55', firefox: '151.0', webkit: '26.0', chrome: '158.0.8236.107' };
 const required = ['libalpha1', 'libbeta2', 'fonts-test'];
 const result = (stdout = '', status = 0, stderr = '') => ({ status, stdout, stderr, signal: null, errored: false });
-const profile = (packages, noInstallRecommends) => JSON.stringify({ packages, noInstallRecommends });
-function fixture(t, { browserPackages = false, missing = false } = {}) {
+const profile = aptRequestProfileKey;
+function fixture(t, { browserPackages = false, missing = false, transitive = false } = {}) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'reader-public-preparation-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const calls = [], env = { RUNNER_TEMP: root, GITHUB_REPOSITORY: 'lwtlab/reader', GITHUB_SHA: 'c'.repeat(40), GITHUB_RUN_ID: '71', GITHUB_RUN_ATTEMPT: '1', GITHUB_JOB: 'full', PATH: process.env.PATH, CI: '1', GH_TOKEN: 'authored-not-forwarded' };
@@ -41,10 +42,10 @@ function fixture(t, { browserPackages = false, missing = false } = {}) {
         let stdout = '', stderr = '';
         const code = runBrowserAptShim(['install', '-s', '--no-install-recommends', ...required], {
           env: options.env, stdout: chunk => { stdout += chunk; }, stderr: chunk => { stderr += chunk; },
-          run: (binary, argv) => { assert.equal(binary, '/usr/bin/apt-get'); assert.deepEqual(argv, ['install', '-s', '--no-install-recommends', ...required]); return { status: 0, stdout: missing ? 'Inst libalpha1 (1.0 Ubuntu:24.04/noble [amd64])\n' : 'Reading package lists...\n', stderr: '', signal: null }; },
+          run: (binary, argv) => { assert.equal(binary, '/usr/bin/apt-get'); assert.deepEqual(argv, ['install', '-s', '--no-install-recommends', ...required]); return { status: 0, stdout: missing ? `Inst ${transitive ? 'libgamma3' : 'libalpha1'} (1.0 Ubuntu:24.04/noble [amd64])\n` : 'Reading package lists...\n', stderr: '', signal: null }; },
         });
         assert.equal(code, 0); assert(!stderr); assert(stdout.length > 0);
-        return missing ? result('Missing system dependencies (1):\n  libalpha1\n', 1) : result('All system dependencies are installed.\n');
+        return missing ? result(`Missing system dependencies (1):\n  ${transitive ? 'libgamma3' : 'libalpha1'}\n`, 1) : result('All system dependencies are installed.\n');
       }
       return missing && dryRuns++ === 0 ? result('Missing system dependencies (1):\n  libalpha1\n', 1) : result('All system dependencies are installed.\n');
     }
@@ -66,7 +67,7 @@ test('fixed public tool context locks Playwright without application packages an
 
 test('read-only host diagnostics time the APT simulation without claiming fresh readiness', async t => {
   const f = fixture(t), receipt = await diagnosePreparation({ host, run: f.run, env: f.env });
-  assert.equal(receipt.status, 'PASS'); assert.equal(receipt.freshIndexesVerified, false); assert.equal(receipt.aptVersion, '2.8.4');
+  assert.equal(receipt.status, 'PASS'); assert.deepEqual(receipt.binding, { repository: 'lwtlab/reader', workflow: f.env.GITHUB_SHA, run: '71', attempt: '1', job: 'full' }); assert.equal(receipt.freshIndexesVerified, false); assert.equal(receipt.aptVersion, '2.8.4');
   assert.deepEqual(f.calls.filter(row => Array.isArray(row[1])).map(row => row[1]), [['--version'], ['install', '-s', '--no-install-recommends', ...SYSTEM_PACKAGES]]);
 });
 
@@ -177,4 +178,25 @@ test('browser launch verification closes every real API seam and rejects invalid
   assert.deepEqual(await launchBrowsers(api), versions); assert.equal(launched, 4); assert.equal(closed, 4);
   api.firefox.launch = async () => ({ version: () => 'authored-private-value', close: async () => { closed++; } });
   await assert.rejects(launchBrowsers(api)); assert.equal(closed, 6);
+});
+
+
+test('uncached comparison refuses an occupied cache and receipts bind the actual job', async t => {
+  const f = fixture(t), cacheDir = path.join(f.root, 'occupied'); mkdirSync(cacheDir);
+  await assert.rejects(prepareSystem({ ...f.options, state: path.join(f.root, 'new-state'), cacheDir }), error => error.code === 'ARGUMENTS');
+  assert.equal(f.calls.length, 0);
+  const output = path.join(f.root, 'receipt.json');
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL('./reader-full-preparation.mjs', import.meta.url)), 'browsers', '--playwright-root', path.join(f.root, 'absent-tool'), '--apt-state', path.join(f.root, 'absent-state'), '--output', output], { encoding: 'utf8', env: { ...process.env, ...f.env } });
+  assert.notEqual(child.status, 0); const receipt = JSON.parse(readFileSync(output));
+  assert.deepEqual(receipt.binding, { repository: 'lwtlab/reader', workflow: f.env.GITHUB_SHA, run: '71', attempt: '1', job: 'full' });
+  assert(!child.stderr.includes(f.root));
+});
+
+
+test('official dry-run transitive Inst entries are preserved without adding them to requested packages', async t => {
+  const f = fixture(t, { missing: true, transitive: true }), state = path.join(f.root, 'transitive-plan');
+  const receipt = await planBrowserDependencies({ ...f.options, state });
+  assert.equal(receipt.planStatus, 'NEEDS_INSTALL'); assert.equal(receipt.missingCount, 1);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(state, 'required-packages.json'))), [...required].sort());
+  assert(!required.includes('libgamma3'));
 });

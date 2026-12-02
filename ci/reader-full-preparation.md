@@ -17,12 +17,15 @@ Actual image ID and browser versions are recorded, never assumed from the runner
 
 All output paths are absolute, fresh, and privately writable. A failed receipt retains the
 completed stages and the bounded failing stage code; original logs and failures stay separate.
+Every receipt binds the actual repository, workflow SHA, run, attempt and job; missing or invalid
+job identity cannot supply a qualified public summary.
 
 - `probe --output FILE`: read-only APT version and simulation timing. Existing indexes may be
   stale; this observation never grants installation readiness.
-- `system --state DIR --cache-dir EMPTY_DIR --output FILE`: uncached comparison path using
+- `system --state DIR --cache-dir FRESH_CACHE_DIR --output FILE`: uncached comparison path using
   the [authoritative APT helper](apt-tools-cache.md) for fresh signed index/plan and ordinary
-  installation, then the original PostgreSQL pull. APT subphase timings remain in the receipt.
+  installation, then the original PostgreSQL pull. This comparison creates a fresh empty cache
+  directory rather than accepting a warm cache. APT subphase timings remain in the receipt.
 - `docker --output FILE`: the same pull and immutable local-image identity verification, for
   the workflow that already used separate APT plan/cache/install steps.
 - `browser-plan --playwright-root DIR --apt-state BASE_INSTALLED_STATE --state FRESH_DIR --output FILE`:

@@ -48,32 +48,32 @@ export function runPublicTool(program, args, options = {}) {
   if (value.stderr) process.stderr.write(value.stderr);
   return { status: value.status ?? 1, signal: value.signal ?? null, stdout: value.stdout ?? '', stderr: value.stderr ?? '', errored: !!value.error };
 }
-function recorder(mode, { env = process.env, host = currentHost(), run = runPublicTool, now = () => Date.now(), mutate = true } = {}) {
+function recorder(mode, { env = process.env, host = currentHost(), run = runPublicTool, now = () => performance.now() } = {}) {
   guard('HOST', () => validateHost(host));
-  if (mutate) guard('ENVIRONMENT', () => validateJob(env));
-  const receipt = { schemaVersion: 1, kind: 'reader-public-full-preparation', mode, status: 'RUNNING', policySha256: policy(), host, stages: [] };
+  guard('ENVIRONMENT', () => validateJob(env));
+  const receipt = { schemaVersion: 1, kind: 'reader-public-full-preparation', mode, status: 'RUNNING', policySha256: policy(), binding: planningBinding(env), host, stages: [] };
   const started = now();
   const stage = async (name, code, operation) => {
     const before = now(), row = { stage: name, status: 'RUNNING', durationMs: 0 };
     receipt.stages.push(row);
     try { const value = await operation(row); row.status = row.status === 'RUNNING' ? 'PASS' : row.status; return value; }
     catch { row.status = 'FAIL'; throw new PreparationError(code, receipt); }
-    finally { row.durationMs = Math.max(0, now() - before); }
+    finally { row.durationMs = Math.round(Math.max(0, now() - before)); }
   };
   const invoke = async (name, code, program, args, { accepted = [0] } = {}) => stage(name, code, async row => {
     const result = await run(program, args, { env: toolEnvironment(env) });
     assert(Number.isSafeInteger(result.status)); row.exitCode = result.status;
     assert(!result.errored && !result.signal && accepted.includes(result.status)); return result;
   });
-  const finish = () => { assert.equal(receipt.policySha256, policy()); receipt.status = 'PASS'; receipt.durationMs = Math.max(0, now() - started); return receipt; };
-  const fail = error => { const code = error instanceof PreparationError ? error.code : 'CONTRACT'; receipt.status = 'FAIL'; receipt.failureCode = code; receipt.durationMs = Math.max(0, now() - started); throw new PreparationError(code, receipt); };
+  const finish = () => { assert.equal(receipt.policySha256, policy()); receipt.status = 'PASS'; receipt.durationMs = Math.round(Math.max(0, now() - started)); return receipt; };
+  const fail = error => { const code = error instanceof PreparationError ? error.code : 'CONTRACT'; receipt.status = 'FAIL'; receipt.failureCode = code; receipt.durationMs = Math.round(Math.max(0, now() - started)); throw new PreparationError(code, receipt); };
   return { env, run, receipt, stage, invoke, finish, fail };
 }
 async function aptModule() { return import('./apt-tools-cache.mjs'); }
 
 /** Read-only observation; existing indexes do not prove fresh installation readiness. */
 export async function diagnosePreparation(options = {}) {
-  const c = recorder('probe', { ...options, mutate: false });
+  const c = recorder('probe', options);
   try {
     const apt = await c.invoke('apt-version', 'HOST', '/usr/bin/apt-get', ['--version']);
     c.receipt.aptVersion = guard('HOST', () => { const match = apt.stdout.match(/^apt ([0-9]+\.[0-9]+(?:\.[0-9]+)?)\b/); assert(match); return match[1]; });
@@ -88,12 +88,13 @@ export async function diagnosePreparation(options = {}) {
 export async function prepareSystem({ state, cacheDir, apt, ...options }) {
   const c = recorder('system', options);
   try {
-    guard('ARGUMENTS', () => { assert(path.isAbsolute(state) && path.isAbsolute(cacheDir)); });
+    guard('ARGUMENTS', () => { assert(path.isAbsolute(state) && path.isAbsolute(cacheDir)); owned(cacheDir, c.env, true); });
     apt ??= await aptModule();
     const plan = await c.stage('system-apt-plan', 'APT_PLAN', () => apt.planAptTools({ state, packages: [...SYSTEM_PACKAGES], env: c.env }));
     assert.equal(plan.status, 'PASS');
     const installed = await c.stage('system-apt-install', 'APT_INSTALL', () => apt.installAptTools({ state, cacheDir, env: c.env }));
     assert.equal(installed.status, 'PASS');
+    guard('APT_INSTALL', () => { assert.match(installed.key, APT_KEY); for (const timings of [plan.timings, installed.timings]) for (const [name, value] of Object.entries(timings)) { assert(/^[a-z][A-Za-z]*Ms$/.test(name)); assert(Number.isSafeInteger(value) && value >= 0); } });
     c.receipt.apt = { key: installed.key, planTimings: plan.timings, installTimings: installed.timings };
     await dockerSteps(c);
     return c.finish();
@@ -200,7 +201,7 @@ async function captureBrowserPlan(c, pw, state) {
     assert(capture.packages.length > 0 && capture.packages.length <= 128 && capture.packages.every(name => packageName.test(name)) && new Set(capture.packages).size === capture.packages.length);
     assert.equal(capture.simulation.exitCode, 0); assert.equal(capture.simulation.stderr.trim(), '');
     const planned = parseDependencyProbe(result), installed = capture.simulation.stdout.split(/\r?\n/).flatMap(line => { const match = line.match(/^Inst (\S+) /); return match ? [match[1]] : []; });
-    assert(installed.every(name => capture.packages.includes(name)));
+    assert(installed.every(name => packageName.test(name)));
     assert.deepEqual([...new Set(installed)].sort(), planned.missing);
     const packages = [...capture.packages].sort();
     put(path.join(state, 'required-packages.json'), packages);
@@ -269,7 +270,8 @@ export async function main(argv = process.argv.slice(2)) {
     const operations = { probe: () => diagnosePreparation(), system: () => prepareSystem({ state: options['--state'], cacheDir: options['--cache-dir'] }), docker: () => prepareDocker(), browsers: () => prepareBrowsers({ playwrightRoot: options['--playwright-root'], aptState: options['--apt-state'], systemDepsReady: !!options['--system-deps-ready'] }), 'browser-plan': () => planBrowserDependencies({ playwrightRoot: options['--playwright-root'], aptState: options['--apt-state'], state: options['--state'] }) };
     const receipt = await operations[command](); put(output, receipt); if (command === 'browser-plan' && process.env.GITHUB_OUTPUT) { assert(['READY', 'NEEDS_INSTALL'].includes(receipt.planStatus)); appendFileSync(process.env.GITHUB_OUTPUT, 'plan_status=' + receipt.planStatus + '\n'); } console.log(JSON.stringify({ status: receipt.status, mode: command })); return 0;
   } catch (error) {
-    const receipt = error instanceof PreparationError && error.receipt ? error.receipt : { schemaVersion: 1, kind: 'reader-public-full-preparation', mode: ['probe', 'system', 'docker', 'browsers', 'browser-plan'].includes(command) ? command : 'invalid', status: 'FAIL', failureCode: error instanceof PreparationError ? error.code : 'CONTRACT', stages: [] };
+    let binding = null; try { validateJob(process.env); binding = planningBinding(process.env); } catch {}
+    const receipt = error instanceof PreparationError && error.receipt ? error.receipt : { binding, schemaVersion: 1, kind: 'reader-public-full-preparation', mode: ['probe', 'system', 'docker', 'browsers', 'browser-plan'].includes(command) ? command : 'invalid', status: 'FAIL', failureCode: error instanceof PreparationError ? error.code : 'CONTRACT', stages: [] };
     try { if (output) put(output, receipt); } catch { /* Existing output is never replaced. */ }
     console.error(JSON.stringify({ status: 'FAIL', mode: receipt.mode, failureCode: receipt.failureCode })); return 1;
   }
