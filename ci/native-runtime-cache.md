@@ -23,6 +23,13 @@ compares all archive/metadata/privacy identities. A later unrelated application 
 not invalidate already completed runtime checks. Cache metadata alone never grants trust.
 Only the subsequent private import and verification can report `HIT`.
 
+GitHub may expose a predecessor step as pending just after its successor starts. The bridge
+allows at most four fresh job observations, with 1/2/3-second pauses, only for a unique pending
+step with no conclusion in the same exact job. Every required step must ultimately succeed;
+missing or duplicate steps, terminal failures and identity changes reject immediately. A finite
+failure code identifies the environment, identity, run, job, step or API layer without printing
+raw values. This handles a possible visibility gap; it does not reclassify an earlier failed run.
+
 - `MISS`: no exact transport cache exists; compile normally.
 - `TRUSTED`: remote provenance and exact bytes verified; import is still pending.
 - `HIT`: native bytes imported and verified; skip only media/ASR/TTS compilation.
