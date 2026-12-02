@@ -168,7 +168,24 @@ test('hosted verification keeps personal credentials out of test jobs and upload
   const full=yaml.slice(yaml.indexOf('  full:'),yaml.indexOf('  report:'));
   assert.doesNotMatch(full,/READER_VERIFICATION_TOKEN|INTERNAL_RELEASE_PUBLISH_TOKEN|SIGNING|pull_request_target/);
   assert.match(full,/persist-credentials: false/);assert.match(full,/node ci\/private-step.mjs full-verification source node scripts\/verify.mjs --profile full/);
-  for(const upload of full.split('uses: actions/upload-artifact@').slice(1))assert.match(upload,/path: verification-output\/(verification.json|diagnostics.enc.json|progress.json)/);
+  const approved = [
+    ['verification-output/verification.json'],
+    ['verification-output/diagnostics.enc.json'],
+    ['verification-output/progress.json'],
+    ['${{ runner.temp }}/reader-full-preparation-results/system.json', '${{ runner.temp }}/reader-full-preparation-results/browsers.json'],
+  ];
+  const validateUploads = section => {
+    const paths = section.split('uses: actions/upload-artifact@').slice(1).map(upload => {
+      const match = upload.match(/^          path: (.+)\n((?:            .+\n)*)/m); assert(match);
+      return match[1] === '|' ? match[2].trim().split('\n').map(line => line.trim()) : [match[1]];
+    });
+    assert.deepEqual(paths.map(row => JSON.stringify(row)).sort(), approved.map(row => JSON.stringify(row)).sort());
+  };
+  validateUploads(full);
+  assert.throws(() => validateUploads(full.replace('/system.json', '/*.json')));
+  assert.throws(() => validateUploads(full.replace('/system.json', '/private-source.json')));
+  assert.throws(() => validateUploads(full.replace('            ${{ runner.temp }}/reader-full-preparation-results/system.json',
+    '            ${{ runner.temp }}/reader-full-preparation-results/extra.json\n            ${{ runner.temp }}/reader-full-preparation-results/system.json')));
   const caches = full.match(/uses: actions\/cache@/g) ?? [];
   assert.equal(caches.length, 1);
   const start = full.indexOf('      - uses: actions/cache@');

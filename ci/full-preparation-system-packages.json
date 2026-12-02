@@ -1,0 +1,6 @@
+[
+  "ffmpeg",
+  "build-essential",
+  "pkg-config",
+  "libssl-dev"
+]
