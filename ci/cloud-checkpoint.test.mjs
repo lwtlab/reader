@@ -135,38 +135,37 @@ test('selector preserves failed target rows for explicit failure and dispatches 
   await assert.rejects(selectCheckpoints(RUN, ATTEMPT, 'unknown', f.get));
 });
 
-test('runtime-only successful marker excludes only its trusted compile job and permits an empty all matrix', async t => {
+test('trusted runtime-only runs never dispatch application QA, including failed or cancelled experiments', async t => {
   const f = await fixture(t);
-  f.jobs[0].steps = [{ name: 'Complete runtime-only verification', number: 1, status: 'completed', conclusion: 'success' }];
+  for (const conclusion of ['success', 'failure', 'cancelled']) {
+    f.run.conclusion = conclusion;
+    f.run.display_title = 'Desktop linux-x64 native runtime';
+    f.jobs[0].conclusion = conclusion;
+    f.jobs[0].steps = [{ name: 'Complete runtime-only verification', number: 1, status: 'completed', conclusion: conclusion === 'success' ? 'success' : 'skipped' }];
+    assert.deepEqual(await selectCheckpoints(RUN, ATTEMPT, 'all', f.get), []);
+    await assert.rejects(selectCheckpoints(RUN, ATTEMPT, f.target, f.get), /No selected checkpoint platform/);
+  }
+  f.run.display_title = 'Desktop all native runtime';
+  f.jobs.push({ ...structuredClone(f.jobs[0]), id: 902, name: 'compile-win32-x64' });
   assert.deepEqual(await selectCheckpoints(RUN, ATTEMPT, 'all', f.get), []);
-  await assert.rejects(selectCheckpoints(RUN, ATTEMPT, f.target, f.get), /No selected checkpoint platform/);
-  f.jobs.push({ ...structuredClone(f.jobs[0]), id: 902, name: 'compile-win32-x64', conclusion: 'failure', steps: [] });
-  assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', f.get)).map(row => row.id), ['win32-x64']);
+  f.jobs.length = 0;
+  assert.deepEqual(await selectCheckpoints(RUN, ATTEMPT, 'all', f.get), []);
   assert.deepEqual(f.downloads, []);
 });
 
-test('runtime-only failed, skipped, duplicate, foreign or inexact markers never exempt a checkpoint row', async t => {
-  const f = await fixture(t), original = structuredClone(f.jobs[0]);
-  const marker = { name: 'Complete runtime-only verification', number: 1, status: 'completed', conclusion: 'success' };
-  for (const mutate of [
-    job => { job.steps[0].conclusion = 'failure'; },
-    job => { job.steps[0].conclusion = 'skipped'; },
-    job => { job.steps[0].status = 'in_progress'; },
-    job => { job.steps.push({ ...job.steps[0], number: 2 }); },
-    job => { job.steps[0].name += ' extra'; },
-    job => { job.run_id++; }, job => { job.run_attempt++; },
-    job => { job.id = 0; }, job => { job.status = 'in_progress'; },
-  ]) {
-    const job = { ...structuredClone(original), steps: [structuredClone(marker)] }; mutate(job);
-    f.jobs.splice(0, f.jobs.length, job);
+test('runtime-only exclusion requires an exact trusted compiled-run title and consistent target', async t => {
+  const f = await fixture(t);
+  for (const title of [undefined, 'Desktop linux-x64 candidates', 'Desktop linux-x64 native runtime extra', 'Desktop attacker native runtime']) {
+    f.run.display_title = title;
     assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', f.get)).map(row => row.id), [f.target]);
   }
-  f.jobs.splice(0, f.jobs.length, { ...structuredClone(original), steps: [marker] }, structuredClone(original));
-  assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', f.get)).map(row => row.id), [f.target]);
+  f.run.display_title = 'Desktop win32-x64 native runtime';
+  await assert.rejects(selectCheckpoints(RUN, ATTEMPT, 'all', f.get), /Runtime-only target disagrees/);
+  f.run.display_title = 'Desktop linux-x64 native runtime';
   f.run.head_repository.full_name = 'foreign/repo';
   await assert.rejects(selectCheckpoints(RUN, ATTEMPT, 'all', f.get));
   const imported = await fixture(t, { imported: true });
-  imported.jobs[0].steps.push(marker);
+  imported.run.display_title = 'Desktop linux-x64 native runtime';
   assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', imported.get)).map(row => row.id), [imported.target]);
 });
 

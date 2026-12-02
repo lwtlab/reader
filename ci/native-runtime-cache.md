@@ -9,6 +9,8 @@ The native identity binds target/backend, relevant recipes and adapters, pinned 
 lock inputs, compiler/linker/SDK/ABI details, and the current privacy contract. Application
 version and unrelated private source commits do not invalidate identical native inputs. The
 original producer source SHA remains recorded when a later application reuses its bytes.
+The CI checkout and pinned delivery submodule are separate physical trees; reviewed Windows
+toolchain files must match by bytes, while collection and compilation use the same selected file.
 
 Only a manual run of the fixed workflow on public `main` may write the cache. Before saving,
 the workflow prepares and verifies the real runtime, exports the native closure, and scans
@@ -52,5 +54,7 @@ gh workflow run desktop-candidates.yml --repo lwtlab/reader --ref main \
 
 `runtime_only=true` stops after runtime preparation/cache verification. It produces no
 application installer, application checkpoint, native application acceptance or Release.
+Automatic application QA excludes trusted runtime-only runs even when they fail or are cancelled;
+failures remain failures of runtime preparation, rather than missing application checkpoints.
 Full candidate runs keep `runtime_only=false`. An older source without the helper follows
 ordinary compilation and does not claim cache coverage.
