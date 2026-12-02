@@ -206,13 +206,13 @@ function mirrorFixture(t) {
   f.item.uri = `${mirrorUri}/pool/main/a/authored/authored_1.0_amd64.deb`; return f;
 }
 
-test('hosted Ubuntu mirrorlist schema retains logical APT URI and binds exact public list bytes', t => {
+test('hosted Ubuntu mirrorlist retains logical URI and exact per-job list snapshot independently of download key', t => {
   const f = mirrorFixture(t); const result = f.planNow(); const record = JSON.parse(readFileSync(path.join(f.state, 'apt-state.json')));
   assert.equal(record.plan[0].uri, f.item.uri); assert.equal(record.snapshot.configuration.mirrors[0].sha256, sha(hostedMirrorBytes));
   assert.equal(record.snapshot.configuration.mirrors[0].logical, mirrorUri); assert.equal(record.snapshot.configuration.mirrors[0].entries.length, 3);
   assert.equal(installAptTools({ state: f.state, ...f.options }).phase, 'installed');
   const other = mirrorFixture(t); writeFileSync(path.join(other.paths.config, 'apt-mirrors.txt'), hostedMirrorBytes.toString().replace('priority:1', 'priority:4'));
-  assert.notEqual(result.key, other.planNow().key);
+  assert.equal(result.key, other.planNow().key);
   writeFileSync(path.join(f.paths.config, 'apt-mirrors.txt'), hostedMirrorBytes.toString().replace('priority:1', 'priority:4'));
   assert.throws(() => verifyFreshAptState(f.state, f.options), /drifted/);
 });
@@ -327,4 +327,24 @@ test('unowned or redirected mktemp output is never treated as a namespace to chm
   const f = fixture(t), original = f.run; const unrelated = path.join(f.paths.publicTemp, 'unrelated'); mkdirSync(unrelated); writeFileSync(path.join(unrelated, 'retained'), 'authored retained');
   f.options.run = (binary, args, options) => args.includes('/usr/bin/mktemp') ? unrelated + '\n' : original(binary, args, options);
   f.planNow(); assert.throws(() => installAptTools({ state: f.state, ...f.options })); assert.equal(readFileSync(path.join(unrelated, 'retained'), 'utf8'), 'authored retained'); assert(!f.trace.some(call => ['/usr/bin/rm', '/usr/bin/chmod'].includes(call.binary)));
+});
+
+test('identical public deb closure across independently fresh legal configurations uses the same exact key', t => {
+  const cold = fixture(t), first = cold.planNow(); installAptTools({ state: cold.state, ...cold.options });
+  const warm = fixture(t); writeFileSync(path.join(warm.paths.config, 'sources.list'), '# unrelated fresh VM configuration comment\ndeb http://archive.ubuntu.com/ubuntu noble main\n');
+  writeFileSync(path.join(warm.paths.keyrings, 'ubuntu.gpg'), 'authored-rotated-public-keyring-accepted-by-fresh-update');
+  const second = warm.planNow(); assert.equal(first.key, second.key); assert.equal(first.planSha256, second.planSha256);
+  assert.notEqual(first.identityDigests.configurationSha256, second.identityDigests.configurationSha256);
+  assert.equal(first.identityDigests.transportSha256, second.identityDigests.transportSha256);
+  restore(warm, path.join(cold.state, 'cache-debs', cold.item.filename));
+  assert.equal(installAptTools({ state: warm.state, ...warm.options }).cache.status, 'HIT');
+  assert.equal(warm.trace.filter(call => call.args.includes('update')).length, 1);
+  assert.equal(verifyFreshAptState(warm.state, warm.options).phase, 'installed');
+  writeFileSync(path.join(warm.paths.config, 'sources.list'), 'deb http://archive.ubuntu.com/ubuntu noble-updates main\n');
+  assert.throws(() => verifyFreshAptState(warm.state, warm.options), /drifted/);
+});
+
+test('an added public dependency changes the exact key even when the request profile is unchanged', t => {
+  const base = fixture(t), changed = fixture(t); changed.plan.push({ ...changed.item, filename: 'additional_1.0_amd64.deb', uri: 'http://archive.ubuntu.com/ubuntu/pool/main/a/additional/additional_1.0_amd64.deb' });
+  const old = base.planNow(), next = changed.planNow(); assert.equal(old.profileKey, next.profileKey); assert.notEqual(old.planSha256, next.planSha256); assert.notEqual(old.key, next.key);
 });

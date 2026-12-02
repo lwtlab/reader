@@ -184,7 +184,9 @@ function timed(c, name, operation) { const start = performance.now(); try { retu
 function stateFile(state) { return path.join(state, 'apt-state.json'); }
 function save(state, record) { writeFileSync(stateFile(state), json(record) + '\n', { mode: 0o600 }); }
 function output(file, values) { if (file) for (const [key, value] of Object.entries(values)) { assert(!/[\r\n]/.test(String(value))); appendFileSync(file, `${key}=${value}\n`); } }
-function identity(record) { return { schemaVersion: 1, helper: record.binding.helper, os: record.os, arch: record.arch, apt: record.apt, configuration: record.snapshot.configuration, packages: record.packages, policy: record.policy, profileKey: record.profileKey, options: ['--yes', '--no-remove'], plan: record.plan }; }
+// A cache holds untrusted public bytes, not an installed host or repository trust receipt.
+// Fresh authentication/configuration snapshots remain mandatory per-job checks.
+function identity(record) { return { schemaVersion: 1, helper: record.binding.helper, os: record.os, arch: record.arch, apt: record.apt, packages: record.packages, policy: record.policy, profileKey: record.profileKey, options: ['--yes', '--no-remove'], plan: record.plan }; }
 export function planAptTools({ state, packages, noInstallRecommends = false, output: out, ...options }) {
   const c = context(options); assert.equal(typeof noInstallRecommends, 'boolean'); packages = packagesChecked(packages); const policy = policyChecked({ noInstallRecommends }); state = ownedDirectory(state, c, true);
   const empty = path.join(state, 'plan-archives'); mkdirSync(empty, { mode: 0o755 });
@@ -199,7 +201,7 @@ export function planAptTools({ state, packages, noInstallRecommends = false, out
   assert.deepEqual(snapshot(c), record.snapshot, 'APT state changed during planning');
   record.key = `reader-public-apt-v1-${arch}-${sha(json(identity(record)))}`; record.planSha256 = sha(json(record.plan)); record.timings = c.timings; save(state, record);
   output(out, { key: record.key, state, cache_dir: path.join(state, 'cache-debs'), plan_sha256: record.planSha256, profile_key: record.profileKey });
-  return { status: 'PASS', phase: record.phase, key: record.key, packages, profileKey: record.profileKey, planSha256: record.planSha256, timings: c.timings };
+  return { status: 'PASS', phase: record.phase, key: record.key, identityDigests: { transportSha256: sha(json(identity(record))), configurationSha256: sha(json(record.snapshot.configuration)), helperSha256: record.binding.helper }, packages, profileKey: record.profileKey, planSha256: record.planSha256, timings: c.timings };
 }
 export function verifyFreshAptState(state, options = {}) {
   const c = context(options); state = ownedDirectory(state, c);
