@@ -112,3 +112,30 @@ test('failed normal APT install never saves cache or creates an installed proof'
   assert.throws(() => installAptTools({ state: f.state, ...f.options, run }));
   const record = JSON.parse(readFileSync(path.join(f.state, 'apt-state.json'))); assert.equal(record.phase, 'planned'); assert(!existsSync(path.join(f.state, 'cache-debs', f.item.filename)));
 });
+
+test('the sole optional recommendation policy binds both exact key and every APT request', t => {
+  const base = fixture(t), browser = fixture(t); const defaultPlan = base.planNow();
+  const browserPlan = planAptTools({ state: browser.state, packages: ['ffmpeg'], noInstallRecommends: true, ...browser.options });
+  assert.notEqual(defaultPlan.profileKey, browserPlan.profileKey); assert.notEqual(defaultPlan.key, browserPlan.key);
+  installAptTools({ state: browser.state, ...browser.options });
+  for (const request of browser.trace.filter(x => x.args.includes('install'))) assert(request.args.includes('--no-install-recommends'));
+  for (const request of base.trace.filter(x => x.args.includes('install'))) assert(!request.args.includes('--no-install-recommends'));
+  assert.equal(JSON.parse(readFileSync(path.join(browser.state, 'apt-state.json'))).policy.noInstallRecommends, true);
+  assert.equal(verifyFreshAptState(browser.state, browser.options).phase, 'installed');
+});
+
+test('recommendation policy drift and a replacement install policy fail before installation', t => {
+  const f = fixture(t); f.planNow();
+  assert.throws(() => installAptTools({ state: f.state, noInstallRecommends: true, ...f.options }), /original plan/);
+  const filename = path.join(f.state, 'apt-state.json'), record = JSON.parse(readFileSync(filename));
+  record.policy.noInstallRecommends = true; writeFileSync(filename, JSON.stringify(record));
+  assert.throws(() => verifyFreshAptState(f.state, f.options)); assert.equal(aptDownloads(f).length, 0); assert.equal(f.installed, false);
+  const invalid = fixture(t); assert.throws(() => planAptTools({ state: invalid.state, packages: ['ffmpeg'], noInstallRecommends: 'true', ...invalid.options }));
+});
+
+test('APT removal-required rejection fails during planning without silently rewriting the request', t => {
+  const f = fixture(t), original = f.run;
+  const run = (binary, args, options) => { if (args.includes('--print-uris')) { assert(args.includes('--no-remove')); throw Error('authored apt removal would be required'); } return original(binary, args, options); };
+  assert.throws(() => planAptTools({ state: f.state, packages: ['ffmpeg'], ...f.options, run }), error => error.aptStage === 'resolveMs');
+  assert(!existsSync(path.join(f.state, 'apt-state.json'))); assert.equal(f.installed, false);
+});

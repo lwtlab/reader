@@ -10,7 +10,9 @@ from a cache hit.
 
 The package array is supplied by the caller from the reviewed original Full
 package list. Options remain `--yes`, default recommendations and `--no-remove`;
-there is no arbitrary APT argument or shell-command input. Ubuntu 24.04 amd64 and
+there is no arbitrary APT argument or shell-command input. `--no-remove` is
+stricter than the original `-y` invocation: APT must fail at planning if a removal
+is required; the helper never silently changes the requested plan. Ubuntu 24.04 amd64 and
 arm64 are supported. Package downloads must originate from the Ubuntu archive,
 security or ports domains. Existing source authentication overrides, authenticated
 repositories, configuration path overrides and inherited APT/DPKG path overrides
@@ -36,9 +38,18 @@ node ci/apt-tools-cache.mjs plan \
 
 `plan` runs fresh `apt-get update` and `apt-get --print-uris` with explicit
 `Acquire::ForceHash=SHA256`, using an empty archives directory. It writes `key`,
-`state`, `cache_dir` and `plan_sha256` step outputs. Use only the exact `key` in the
+`state`, `cache_dir`, `profile_key` and `plan_sha256` step outputs. Use only the exact `key` in the
 standard pinned `actions/cache/restore`; do not configure broad restore keys.
 Restore **only** `cache_dir`, never the surrounding state directory.
+
+A second independent browser OS-package cache can use the complete package
+request captured from the official Playwright CLI (not only simulated `Inst`
+lines). Its plan invocation adds the sole supported boolean policy flag
+`--no-install-recommends`, matching that official installation policy. Use a
+different fresh state/cache directory. Default base preparation retains default
+recommendations. The profile and exact cache key bind this policy; install has no
+policy override and uses only the original state. No browser CDN binaries are
+cached by this helper.
 
 ```sh
 node ci/apt-tools-cache.mjs install \
@@ -73,10 +84,10 @@ unrelated repository update does not evict unchanged package bytes.
 
 ## Integration and measurements
 
-The exported `planAptTools({state, packages, ...})` and
+The exported `planAptTools({state, packages, noInstallRecommends=false, ...})` and
 `installAptTools({state, cacheDir, ...})` implement the same CLI operations.
 `verifyFreshAptState(state)` is read-only and returns
-`{status:'PASS', phase:'planned'|'installed', key, packages, planSha256}`.
+`{status:'PASS', phase:'planned'|'installed', key, packages, profileKey, planSha256}`.
 Browser OS-dependency reuse must require **installed**, then execute its own real
 Playwright dependency dry run. A plan alone does not establish installed libraries.
 The `run`, `env` and `paths` function parameters support authored tests; the CLI

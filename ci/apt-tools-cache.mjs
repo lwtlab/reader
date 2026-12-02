@@ -107,18 +107,21 @@ export function parseAptUris(text) {
   assert.equal(new Set(plan.map(item => item.filename)).size, plan.length);
   assert(plan.reduce((sum, item) => sum + item.bytes, 0) <= 2 * 1024 ** 3); return plan;
 }
+const policyChecked = policy => { assert.deepEqual(Object.keys(policy), ['noInstallRecommends']); assert.equal(typeof policy.noInstallRecommends, 'boolean'); return policy; };
+const profileKey = (packages, policy) => sha(json({ packages, policy: policyChecked(policy) }));
+const requestArgs = record => ['--yes', '--no-remove', ...(policyChecked(record.policy).noInstallRecommends ? ['--no-install-recommends'] : []), 'install', ...record.packages];
 const archiveArgs = directory => ['-o', `Dir::Cache::archives=${directory}/`, '-o', 'APT::Keep-Downloaded-Packages=true'];
 function resolve(c, record, empty) {
   assert.equal(readdirSync(empty).length, 0, 'Plan archive must remain empty');
-  return parseAptUris(c.privileged(c.p.apt, [...SAFE, ...archiveArgs(empty), '--print-uris', '-o', 'Acquire::ForceHash=SHA256', '--yes', '--no-remove', 'install', ...record.packages]));
+  return parseAptUris(c.privileged(c.p.apt, [...SAFE, ...archiveArgs(empty), '--print-uris', '-o', 'Acquire::ForceHash=SHA256', ...requestArgs(record)]));
 }
 function timed(c, name, operation) { const start = performance.now(); try { return operation(); } catch (error) { error.aptStage = name; throw error; } finally { c.timings[name] = Math.round(performance.now() - start); } }
 function stateFile(state) { return path.join(state, 'apt-state.json'); }
 function save(state, record) { writeFileSync(stateFile(state), json(record) + '\n', { mode: 0o600 }); }
 function output(file, values) { if (file) for (const [key, value] of Object.entries(values)) { assert(!/[\r\n]/.test(String(value))); appendFileSync(file, `${key}=${value}\n`); } }
-function identity(record) { return { schemaVersion: 1, helper: record.binding.helper, os: record.os, arch: record.arch, apt: record.apt, configuration: record.snapshot.configuration, packages: record.packages, options: ['--yes', '--no-remove', 'default-recommends'], plan: record.plan }; }
-export function planAptTools({ state, packages, output: out, ...options }) {
-  const c = context(options); packages = packagesChecked(packages); state = ownedDirectory(state, c, true);
+function identity(record) { return { schemaVersion: 1, helper: record.binding.helper, os: record.os, arch: record.arch, apt: record.apt, configuration: record.snapshot.configuration, packages: record.packages, policy: record.policy, profileKey: record.profileKey, options: ['--yes', '--no-remove'], plan: record.plan }; }
+export function planAptTools({ state, packages, noInstallRecommends = false, output: out, ...options }) {
+  const c = context(options); assert.equal(typeof noInstallRecommends, 'boolean'); packages = packagesChecked(packages); const policy = policyChecked({ noInstallRecommends }); state = ownedDirectory(state, c, true);
   const empty = path.join(state, 'plan-archives'); mkdirSync(empty, { mode: 0o755 });
   const osText = readFileSync(c.p.os, 'utf8'); assert(/^ID=ubuntu$/m.test(osText) && /^VERSION_ID="?24\.04"?$/m.test(osText), 'Ubuntu 24.04 only');
   const arch = c.invoke(c.p.dpkg, ['--print-architecture']).trim(); assert(['amd64', 'arm64'].includes(arch));
@@ -126,12 +129,12 @@ export function planAptTools({ state, packages, output: out, ...options }) {
   const before = safeConfiguration(c);
   timed(c, 'updateMs', () => c.privileged(c.p.apt, [...SAFE, 'update']));
   assert.deepEqual(safeConfiguration(c), before, 'APT configuration changed during update');
-  const record = { schemaVersion: 1, kind: 'reader-public-apt-download-plan', phase: 'planned', state, binding: c.binding, os: { id: 'ubuntu', version: '24.04' }, arch, apt, packages, snapshot: snapshot(c), image: { os: c.env.ImageOS ?? '', version: c.env.ImageVersion ?? '' } };
+  const record = { schemaVersion: 1, kind: 'reader-public-apt-download-plan', phase: 'planned', state, binding: c.binding, os: { id: 'ubuntu', version: '24.04' }, arch, apt, packages, policy, profileKey: profileKey(packages, policy), snapshot: snapshot(c), image: { os: c.env.ImageOS ?? '', version: c.env.ImageVersion ?? '' } };
   record.plan = timed(c, 'resolveMs', () => resolve(c, record, empty));
   assert.deepEqual(snapshot(c), record.snapshot, 'APT state changed during planning');
   record.key = `reader-public-apt-v1-${arch}-${sha(json(identity(record)))}`; record.planSha256 = sha(json(record.plan)); record.timings = c.timings; save(state, record);
-  output(out, { key: record.key, state, cache_dir: path.join(state, 'cache-debs'), plan_sha256: record.planSha256 });
-  return { status: 'PASS', phase: record.phase, key: record.key, packages, planSha256: record.planSha256, timings: c.timings };
+  output(out, { key: record.key, state, cache_dir: path.join(state, 'cache-debs'), plan_sha256: record.planSha256, profile_key: record.profileKey });
+  return { status: 'PASS', phase: record.phase, key: record.key, packages, profileKey: record.profileKey, planSha256: record.planSha256, timings: c.timings };
 }
 export function verifyFreshAptState(state, options = {}) {
   const c = context(options); state = ownedDirectory(state, c);
@@ -140,12 +143,13 @@ export function verifyFreshAptState(state, options = {}) {
   assert.equal(record.state, state, 'APT state path changed');
   assert.deepEqual(record.binding, c.binding, 'APT state belongs to another helper/job/attempt'); packagesChecked(record.packages);
   assert.equal(record.key, `reader-public-apt-v1-${record.arch}-${sha(json(identity(record)))}`);
+  assert.equal(record.profileKey, profileKey(record.packages, record.policy), 'APT request policy drifted');
   assert.equal(record.planSha256, sha(json(record.plan))); assert(HASH.test(record.planSha256));
   assert.deepEqual(snapshot(c), record.snapshot, 'APT indexes, configuration or dpkg state drifted');
   const actual = resolve(c, record, path.join(state, 'plan-archives'));
   assert.deepEqual(actual, record.phase === 'planned' ? record.plan : [], 'APT selected download closure changed');
   assert.deepEqual(snapshot(c), record.snapshot, 'APT state changed while verifying');
-  return { status: 'PASS', phase: record.phase, key: record.key, packages: record.packages, planSha256: record.planSha256 };
+  return { status: 'PASS', phase: record.phase, key: record.key, packages: record.packages, profileKey: record.profileKey, planSha256: record.planSha256 };
 }
 function debFiles(directory, plan, { permitMissing = false, rootUid } = {}) {
   const wanted = new Map(plan.map(item => [item.filename, item])); const found = [];
@@ -158,6 +162,7 @@ function debFiles(directory, plan, { permitMissing = false, rootUid } = {}) {
   if (!permitMissing) assert.equal(found.length, plan.length, 'Incomplete exact APT cache'); return found;
 }
 export function installAptTools({ state, cacheDir, output: out, ...options }) {
+  assert(!Object.hasOwn(options, 'noInstallRecommends'), 'Install policy comes only from the original plan');
   const c = context(options); state = ownedDirectory(state, c); verifyFreshAptState(state, options);
   const record = JSON.parse(bytes(stateFile(state))); assert.equal(record.phase, 'planned', 'APT state is single-use for installation');
   cacheDir ??= path.join(state, 'cache-debs');
@@ -172,7 +177,7 @@ export function installAptTools({ state, cacheDir, output: out, ...options }) {
     const stage = path.join(state, `verified-${item.filename}`); writeFileSync(stage, data, { flag: 'wx', mode: 0o600 });
     c.privileged(c.p.install, ['-o', 'root', '-g', 'root', '-m', '0644', stage, path.join(archive, item.filename)]);
   } });
-  timed(c, 'downloadMs', () => c.privileged(c.p.apt, [...SAFE, ...archiveArgs(archive), '--download-only', '--yes', '--no-remove', 'install', ...record.packages]));
+  timed(c, 'downloadMs', () => c.privileged(c.p.apt, [...SAFE, ...archiveArgs(archive), '--download-only', ...requestArgs(record)]));
   // APT owns these runtime entries; they never enter the saved cache.
   const entries = readdirSync(archive); for (const name of entries.filter(name => ['lock', 'partial'].includes(name))) {
     const file = path.join(archive, name), s = lstatSync(file); assert(!s.isSymbolicLink());
@@ -184,7 +189,7 @@ export function installAptTools({ state, cacheDir, output: out, ...options }) {
   }
   const verified = timed(c, 'downloadVerifyMs', () => debFiles(selected, record.plan));
   verifyFreshAptState(state, options);
-  timed(c, 'installMs', () => c.privileged(c.p.apt, [...SAFE, ...archiveArgs(archive), '--yes', '--no-remove', 'install', ...record.packages]));
+  timed(c, 'installMs', () => c.privileged(c.p.apt, [...SAFE, ...archiveArgs(archive), ...requestArgs(record)]));
   const after = snapshot(c); assert.deepEqual(after.configuration, record.snapshot.configuration); assert.deepEqual(after.indexes, record.snapshot.indexes);
   assert.deepEqual(resolve(c, record, path.join(state, 'plan-archives')), [], 'APT did not satisfy the original package request');
   for (const [item, data] of verified) if (!cached.length) writeFileSync(path.join(cacheDir, item.filename), data, { flag: 'wx', mode: 0o600 });
@@ -196,12 +201,16 @@ export function installAptTools({ state, cacheDir, output: out, ...options }) {
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
   try {
-    const [command, ...args] = process.argv.slice(2), flags = {}; assert(args.length % 2 === 0);
-    for (let i = 0; i < args.length; i += 2) { assert(['--state', '--cache-dir', '--packages-json', '--output'].includes(args[i]) && !Object.hasOwn(flags, args[i])); flags[args[i]] = args[i + 1]; }
+    const [command, ...args] = process.argv.slice(2), flags = {};
+    for (let i = 0; i < args.length; i++) {
+      assert(['--state', '--cache-dir', '--packages-json', '--output', '--no-install-recommends'].includes(args[i]) && !Object.hasOwn(flags, args[i]));
+      if (args[i] === '--no-install-recommends') flags[args[i]] = true;
+      else { assert(i + 1 < args.length); const key = args[i]; flags[key] = args[++i]; }
+    }
     assert(flags['--state']);
     let result;
-    if (command === 'plan') { assert(flags['--packages-json'] && !flags['--cache-dir']); result = planAptTools({ state: flags['--state'], packages: JSON.parse(bytes(flags['--packages-json'])), output: flags['--output'] }); }
-    else { assert.equal(command, 'install'); assert(!flags['--packages-json']); result = installAptTools({ state: flags['--state'], cacheDir: flags['--cache-dir'], output: flags['--output'] }); }
+    if (command === 'plan') { assert(flags['--packages-json'] && !flags['--cache-dir']); result = planAptTools({ state: flags['--state'], packages: JSON.parse(bytes(flags['--packages-json'])), noInstallRecommends: flags['--no-install-recommends'] ?? false, output: flags['--output'] }); }
+    else { assert.equal(command, 'install'); assert(!flags['--packages-json'] && !flags['--no-install-recommends']); result = installAptTools({ state: flags['--state'], cacheDir: flags['--cache-dir'], output: flags['--output'] }); }
     console.log(json(result));
   } catch (error) { const stages = ['updateMs', 'resolveMs', 'restoreVerifyMs', 'copyMs', 'downloadMs', 'downloadVerifyMs', 'installMs']; console.error(json({ status: 'REJECTED', stage: stages.includes(error.aptStage) ? error.aptStage : 'CONTRACT', reason: 'Public APT cache preparation rejected' })); process.exitCode = 1; }
 }
