@@ -348,3 +348,33 @@ test('planning shim preserves real timeout and native transport causes privately
     }
   }
 });
+
+test('locked installed Playwright files allow package-store hardlinks while owned state stays independent', async t => {
+  const f = fixture(t), root = path.join(f.root, 'hoisted-tool'), store = path.join(f.root, 'authored-public-store');
+  mkdirSync(root); mkdirSync(store); writeFileSync(path.join(root, 'package.json'), '{}');
+  const pw = path.join(root, 'node_modules/playwright'), core = path.join(root, 'node_modules/playwright-core');
+  mkdirSync(pw, {recursive: true}); mkdirSync(core, {recursive: true});
+  const files = [
+    [pw, 'package.json', JSON.stringify({version: '1.61.1', main: 'index.js'})],
+    [pw, 'cli.js', ''], [core, 'package.json', JSON.stringify({version: '1.61.1'})], [core, 'browsers.json', '{}'],
+  ];
+  for (const [index, [directory, name, bytes]] of files.entries()) {
+    const stored = path.join(store, String(index)); writeFileSync(stored, bytes);
+    linkSync(stored, path.join(directory, name)); assert.equal(statSync(path.join(directory, name)).nlink, 2);
+  }
+  writeFileSync(path.join(pw, 'index.js'), 'module.exports = {};');
+  assert.equal(resolvePlaywright(root).version, '1.61.1');
+  unlinkSync(path.join(core, 'browsers.json')); symlinkSync(path.join(store, '3'), path.join(core, 'browsers.json'));
+  assert.throws(() => resolvePlaywright(root));
+
+  const state = path.join(f.root, 'independent-state'); await planBrowserDependencies({...f.options, state});
+  unlinkSync(path.join(state, 'apt-capture.json'));
+  const context = JSON.parse(readFileSync(path.join(state, 'context.json'))); linkSync(path.join(state, 'context.json'), path.join(store, 'owned-context-copy'));
+  let called = false, stderr = '';
+  assert.equal(runBrowserAptShim(['install', '-s', '--no-install-recommends', ...required], {
+    env: {...f.env, READER_BROWSER_APT_PLAN_STATE: state, READER_BROWSER_APT_PLAN_NONCE: context.nonce},
+    run: () => {called = true; return result();}, stdout: () => assert.fail('unexpected output'), stderr: text => {stderr += text;},
+  }), 1);
+  assert.equal(stderr, 'Browser APT planning contract rejected.\n'); assert(!called);
+  assert(!existsSync(path.join(state, 'apt-capture.json')));
+});

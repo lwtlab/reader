@@ -171,17 +171,27 @@ export function parseDependencyProbe(result) {
   return { status: 'MISSING', missing };
 }
 
+/** Frozen-lock dependencies may share pnpm's package-store inode; owned state may not. */
+function readInstalledDependency(file) {
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const before = fstatSync(fd); assert(before.isFile() && before.nlink >= 1);
+    const bytes = readFileSync(fd), after = fstatSync(fd);
+    for (const field of ['dev', 'ino', 'size', 'mtimeMs', 'ctimeMs']) assert.equal(after[field], before[field]);
+    assert.equal(bytes.length, before.size); return bytes;
+  } finally { closeSync(fd); }
+}
 export function resolvePlaywright(directory) {
   assert(path.isAbsolute(directory)); regular(path.join(directory, 'package.json'));
   const require = createRequire(path.join(directory, 'package.json'));
-  const packageFile = require.resolve('playwright/package.json'), meta = json(packageFile);
+  const packageFile = require.resolve('playwright/package.json'), meta = JSON.parse(readInstalledDependency(packageFile));
   assert.equal(meta.version, PREPARATION_TOOLS.playwright);
   const inner = createRequire(packageFile), coreFile = inner.resolve('playwright-core/package.json');
-  assert.equal(json(coreFile).version, PREPARATION_TOOLS.playwright);
-  const cli = path.join(path.dirname(packageFile), 'cli.js'); regular(cli);
-  const browsers = path.join(path.dirname(coreFile), 'browsers.json'); regular(browsers);
+  assert.equal(JSON.parse(readInstalledDependency(coreFile)).version, PREPARATION_TOOLS.playwright);
+  const cli = path.join(path.dirname(packageFile), 'cli.js'); readInstalledDependency(cli);
+  const browsers = path.join(path.dirname(coreFile), 'browsers.json'), browserPolicy = readInstalledDependency(browsers);
   const api = require('playwright');
-  return { cli, api, version: meta.version, browserPolicySha256: digest(readFileSync(browsers)) };
+  return { cli, api, version: meta.version, browserPolicySha256: digest(browserPolicy) };
 }
 export async function launchBrowsers(api) {
   const versions = {};
