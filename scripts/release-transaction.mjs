@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { constants, copyFileSync, lstatSync, mkdirSync, openSync, closeSync, fstatSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync, chmodSync, mkdtempSync, rmSync, statfsSync } from 'node:fs';
+import { constants, copyFileSync, lstatSync, mkdirSync, openSync, closeSync, fstatSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync, chmodSync, mkdtempSync, rmSync, statfsSync, renameSync } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -172,9 +172,43 @@ async function auditContext(options) {
 export async function openReleaseTransaction({ stateDir, identity, files, audit = scanReleasePrivacy }) {
   assert(path.isAbsolute(stateDir), 'Absolute state directory required'); assert(Array.isArray(files) && files.length, 'Transaction inputs required');
   directory(stateDir);
-  assert(readdirSync(stateDir).length === 0 || smallJson(path.join(stateDir, 'transaction.json')).value.kind === 'reader-release-transaction', 'Refusing an unowned nonempty state directory');
-  const stageDir = path.join(stateDir, 'stage'), auditDir = path.join(stateDir, 'audits');
-  directory(stageDir); directory(auditDir);
+  // This immutable intent precedes directories, locks and source hashing. A failed
+  // initialization remains recognizably ours without blessing any payload bytes.
+  const binding = { identity: canonical(identity), inputs: files.map(row => {
+    assert((typeof row.file === 'string') !== Buffer.isBuffer(row.content), 'Select a source file or content Buffer');
+    const name = nameOnly(row.name ?? path.basename(row.file));
+    return { name, ...(row.file ? { source: path.resolve(row.file) } : { contentBytes: row.content.length }),
+      ...(row.bytes === undefined ? {} : { bytes: row.bytes }), ...(row.sha256 === undefined ? {} : { sha256: row.sha256 }) };
+  }) };
+  const initialization = path.join(stateDir, 'initialization.json');
+  const entries = readdirSync(stateDir);
+  let intent;
+  try { intent = smallJson(initialization).value; }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    if (entries.length !== 0) {
+      const previous = smallJson(path.join(stateDir, 'transaction.json')).value;
+      assert.equal(previous.kind, 'reader-release-transaction', 'Refusing an unowned nonempty state directory');
+      assert.deepEqual(previous.identity, binding.identity, 'Transaction identity or input bytes differ');
+      assert.equal(previous.inputs.length, binding.inputs.length);
+      for (const [i, declared] of binding.inputs.entries()) {
+        const original = previous.inputs[i]; assert.equal(original.name, declared.name);
+        assert.equal(original.source, declared.source);
+        if (declared.contentBytes !== undefined) assert.equal(original.bytes, declared.contentBytes);
+        if (declared.bytes !== undefined) assert.equal(original.bytes, declared.bytes);
+        if (declared.sha256 !== undefined) assert.equal(original.sha256, declared.sha256);
+      }
+    }
+    intent = { kind: 'reader-release-transaction-initialization', schemaVersion: 1, binding,
+      creator: { pid: process.pid, hostname: hostname(), owner: randomUUID() } };
+    try { writeNew(initialization, intent); }
+    catch (writeError) { if (writeError.code !== 'EEXIST') throw writeError; intent = smallJson(initialization).value; }
+  }
+  assert.equal(intent.kind, 'reader-release-transaction-initialization'); assert.equal(intent.schemaVersion, 1);
+  assert.deepEqual(intent.binding, binding, 'Transaction identity or input bytes differ');
+  assert(readdirSync(stateDir).every(name => ['initialization.json', 'transaction.json', 'transaction.lock', 'stage', 'pending', 'audits', 'audit-events.jsonl', 'remote'].includes(name) || /^stale-lock-[a-f0-9]{64}\.json$/.test(name)), 'Refusing unknown transaction state');
+  const stageDir = path.join(stateDir, 'stage'), auditDir = path.join(stateDir, 'audits'), pendingDir = path.join(stateDir, 'pending');
+  directory(stageDir); directory(auditDir); directory(pendingDir);
   const lock = path.join(stateDir, 'transaction.lock');
   let lockFd;
   try { lockFd = openSync(lock, 'wx', 0o600); }
@@ -216,9 +250,14 @@ export async function openReleaseTransaction({ stateDir, identity, files, audit 
       const target = path.join(stageDir, row.name);
       try { regular(target); } catch (error) {
         if (error.code !== 'ENOENT') throw error;
-        if (row.content) writeFileSync(target, row.content, { flag: 'wx', mode: 0o400 });
-        else cloneOrCopy(row.source, target);
-        chmodSync(target, 0o400);
+        const pending = path.join(pendingDir, randomUUID() + '.pending');
+        if (row.content) writeFileSync(pending, row.content, { flag: 'wx', mode: 0o400 });
+        else cloneOrCopy(row.source, pending);
+        chmodSync(pending, 0o400);
+        assert.deepEqual(await fileIdentity(pending), { bytes: row.bytes, sha256: row.sha256 }, 'Incomplete staging copy');
+        // Only this locked transaction can publish into its private stage. Keep
+        // failed pending copies as evidence, never a half-written final payload.
+        assert.equal(smallJson(lock).value.owner, owner); absent(target); renameSync(pending, target);
       }
       const info = await fileIdentity(target); assert.deepEqual(info, { bytes: row.bytes, sha256: row.sha256 }, 'Staged bytes differ');
       const stageStat = regular(target); assert.equal(stageStat.mode & 0o222, 0, 'Stage must remain readonly');

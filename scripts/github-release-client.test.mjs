@@ -31,7 +31,7 @@ function fixture(t, options = {}) {
       if (method === 'PATCH') { Object.assign(state.release, body); return JSON.stringify(state.release); }
       if (method === 'DELETE') { state.assets = state.assets.filter(row => row.id !== Number(endpoint.split('/').at(-1))); return ''; }
     }
-    if (state.failures-- > 0) throw new Error('transient EOF');
+    if (state.failures-- > 0) throw Object.assign(new Error('transient EOF'), { code: 'ECONNRESET' });
     if (options.read) { const result = options.read({ endpoint, args, state }); if (result !== undefined) return result; }
     if (endpoint.includes('/releases/tags/')) { if (state.tag404) { const error = new Error('GitHub HTTP 404'); error.status = 404; throw error; } return JSON.stringify(state.release); }
     if (endpoint.endsWith('/releases')) return JSON.stringify(state.release ? [state.release] : []);
@@ -184,7 +184,7 @@ test('custom github without explicit upload cannot touch native network or acqui
 test('binary asset download preserves non-UTF8 bytes and fresh nonce read bounds', async t => {
   const bytes = Buffer.from([255, 0, 192, 128]); let attempts = 0;
   const f = fixture(t, { read: ({ endpoint, args }) => {
-    if (endpoint.endsWith('/assets/101')) { attempts++; assert.ok(args[1].includes('_reader_nonce=')); if (attempts < 3) throw new Error('EOF'); return bytes; }
+    if (endpoint.endsWith('/assets/101')) { attempts++; assert.ok(args[1].includes('_reader_nonce=')); if (attempts < 3) throw Object.assign(new Error('EOF'), { code: 'ECONNRESET' }); return bytes; }
   } });
   const c = f.open(); assert.deepEqual(await c.download(f.asset(undefined, { digest: `sha256:${digest(bytes)}` })), bytes); assert.equal(attempts, 3);
   assert.ok(f.state.calls.every(call => call.encoding === null));
@@ -341,5 +341,78 @@ test('safe HTTP/TLS classification survives unconfirmed writes without secret di
     assert.ok(!text.includes('authored-token')); assert.ok(!text.includes('Authorization'));
     assert.equal(row.httpStatus, diagnostic.status === 408 ? 408 : undefined);
     assert.equal(row.errorCode, diagnostic.code?.startsWith('ERR_SSL_') ? diagnostic.code : undefined);
+  }
+});
+
+test('only transient network/502-504 reads retry; parse/local/buffer/auth errors stay single-attempt and private', async t => {
+  for (const failure of [Object.assign(new Error('authored-token'), { status: 503 }), Object.assign(new Error('authored-token'), { status: 401 }), Object.assign(new Error('authored-token'), { status: 403, code: 'ECONNRESET' }), Object.assign(new Error('authored-token'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }), new Error('authored-token')]) {
+    const f = fixture(t, { read: () => { throw failure; } }); const c = f.open(); await assert.rejects(c.resolve('desktop/v1.2.3'));
+    assert.equal(f.state.calls.length, failure.status === 503 ? 3 : 1);
+    const log = readFileSync(c.journalPath, 'utf8'); assert.match(log, /READ_FAILURE/); assert.ok(!log.includes('authored-token'));
+  }
+  const f = fixture(t, { read: () => '{invalid authored-token' }), c = f.open(); await assert.rejects(c.resolve('desktop/v1.2.3'), /Invalid metadata JSON/);
+  assert.equal(f.state.calls.length, 1); assert.match(readFileSync(c.journalPath, 'utf8'), /METADATA_JSON/);
+});
+test('download bounds precede GET; buffering follows expected size and bad returned bytes do not retry', async t => {
+  const f = fixture(t, { read: () => Buffer.from('wrong') }), c = f.open();
+  await assert.rejects(c.download(f.asset(undefined, { size: 21 * 1024 * 1024 })), /bound/); assert.equal(f.state.calls.length, 0);
+  await assert.rejects(c.download(f.asset(), { maxBytes: 3 }), /bound/); assert.equal(f.state.calls.length, 0);
+  await assert.rejects(c.download(f.asset()), /length differs/); assert.equal(f.state.calls.length, 1);
+  assert.equal(f.state.calls[0].maxBuffer, f.file.bytes + 64 * 1024);
+  const rows = readFileSync(c.journalPath, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(rows.filter(row => row.kind === 'READ_FAILURE' && row.phase === 'ASSET_VALIDATION').length, 3);
+});
+test('hard-exited upload without UNCONFIRMED can explicitly clean only its exact observed starter', async t => {
+  const f = fixture(t), saved = path.join(f.dir, 'starter.json');
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    const {createReleaseClient} = await import(process.argv[1]); const {writeFileSync} = await import('node:fs');
+    const parameters = JSON.parse(process.argv[2]), release = JSON.parse(process.argv[3]), saved = process.argv[4];
+    parameters.github = async args => JSON.stringify(args[1].includes('/assets?') ? [] : release);
+    parameters.upload = async () => { writeFileSync(saved, JSON.stringify({id:101,name:parameters.files[0].name,state:'starter',size:parameters.files[0].bytes,digest:null,created_at:new Date().toISOString()})); process.exit(0); };
+    const client = createReleaseClient(parameters); const current = await client.resolve(release.tag_name); await client.upload(current, parameters.files[0]);
+  `, new URL('./github-release-client.mjs', import.meta.url).href, JSON.stringify({ stateDir: f.parameters.stateDir, identity: f.parameters.identity, files: [f.file] }), JSON.stringify(f.state.release), saved], { encoding: 'utf8' });
+  assert.equal(child.status, 0, child.stderr); f.state.assets = [JSON.parse(readFileSync(saved, 'utf8'))];
+  const c = f.open(), current = await c.resolve('desktop/v1.2.3');
+  assert.ok(!readFileSync(c.journalPath, 'utf8').includes('UNCONFIRMED')); await c.cleanupStarter(current, '101'); assert.deepEqual(f.state.assets, []);
+});
+test('PATCH failures before/after server application resume only in a new session with old or desired exact state', async t => {
+  for (const applied of [false, true]) {
+    let firstWrite = true, writes = 0;
+    const f = fixture(t, { write: ({ method, body, state }) => {
+      assert.equal(method, 'PATCH'); writes++;
+      if (firstWrite) { firstWrite = false; if (applied) Object.assign(state.release, body); throw Object.assign(new Error('lost PATCH'), { status: 503 }); }
+      Object.assign(state.release, body); return JSON.stringify(state.release);
+    } });
+    const first = f.open(), release = await first.resolve('desktop/v1.2.3'); await assert.rejects(first.patch(release, { draft: false, make_latest: 'false' }));
+    await assert.rejects(first.patch(release, { draft: false, make_latest: 'false' })); assert.equal(writes, 1); await first.close();
+    const next = f.open(), current = await next.resolve('desktop/v1.2.3');
+    if (!applied) await next.patch(current, { draft: false, make_latest: 'false' });
+    assert.equal(writes, applied ? 1 : 2); const log = readFileSync(next.journalPath, 'utf8'); assert.match(log, /UNCONFIRMED/);
+    assert.ok(log.includes(applied ? 'EXACT_RELEASE' : 'KNOWN_NOT_APPLIED'));
+  }
+});
+test('DELETE failures before/after application preserve old failure and resume the authenticated feed without duplicate deletion', async t => {
+  for (const applied of [false, true]) {
+    let firstDelete = true, deletes = 0;
+    const f = fixture(t, { release: { tag_name: 'desktop-stable', draft: false }, write: ({ method, endpoint, state }) => {
+      assert.equal(method, 'DELETE'); deletes++;
+      if (firstDelete) { firstDelete = false; if (applied) state.assets = []; throw Object.assign(new Error('lost DELETE'), { code: 'ECONNRESET' }); }
+      state.assets = state.assets.filter(row => row.id !== Number(endpoint.split('/').at(-1))); return '';
+    } });
+    f.file.name = 'latest.yml'; f.parameters.files = [f.file]; const old = f.asset(f.file, { digest: `sha256:${digest('old!')}` }); f.state.assets = [old];
+    const first = f.open(), release = await first.resolve('desktop-stable'); await assert.rejects(first.replace(release, f.file, old)); await first.close();
+    const next = f.open(), current = await next.resolve('desktop-stable'); await next.replace(current, f.file, current.assets[0]);
+    assert.equal(deletes, applied ? 1 : 2); assert.equal(f.state.uploadCount, 1); const log = readFileSync(next.journalPath, 'utf8'); assert.match(log, /UNCONFIRMED/);
+    assert.ok(log.includes(applied ? 'ASSET_ABSENT' : 'KNOWN_NOT_APPLIED'));
+  }
+});
+test('unconfirmed PATCH or DELETE refuses unrelated drift rather than treating it as not applied', async t => {
+  for (const action of ['PATCH', 'DELETE']) {
+    const f = fixture(t, { write: () => { throw Object.assign(new Error('failed write'), { code: 'ECONNRESET' }); } });
+    f.file.name = 'latest.yml'; f.parameters.files = [f.file]; const old = f.asset(f.file, { digest: `sha256:${digest('old!')}` }); f.state.assets = [old];
+    const first = f.open(), release = await first.resolve('desktop/v1.2.3');
+    await assert.rejects(action === 'PATCH' ? first.patch(release, { draft: false, make_latest: 'false' }) : first.replace(release, f.file, old)); await first.close();
+    if (action === 'PATCH') f.state.release.name = 'unrelated-drift'; else f.state.assets[0] = { ...old, digest: `sha256:${digest('drift')}` };
+    await assert.rejects(f.open().resolve('desktop/v1.2.3'), /Historical unknown write not closed/);
   }
 });

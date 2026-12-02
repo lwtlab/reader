@@ -140,3 +140,39 @@ test('unsupported clone falls back only after space budgeting; failures or parti
   assert.equal(readFileSync(partial, 'utf8'), 'Authored partial failed clone');
   assert(readFileSync(f.zip).equals(original));
 });
+
+test('real child killed before descriptor or pending publication resumes only the same owned initialization', async t => {
+  for (const phase of ['source', 'pending']) {
+    const f = fixture(t), files = [{ file: f.zip }], moduleUrl = pathToFileURL(path.join(import.meta.dirname, 'release-transaction.mjs')).href;
+    const script = `import fs from 'node:fs';import{syncBuiltinESMExports}from'node:module';
+setInterval(()=>{},1000);const [input,phase]=process.argv.slice(1),args=JSON.parse(input),original=fs.promises.open;
+fs.promises.open=async function(file,...rest){if((phase==='source'&&file===args.files[0].file)||(phase==='pending'&&String(file).endsWith('.pending'))){if(phase==='pending'){fs.chmodSync(file,0o600);fs.writeFileSync(file,'Authored interrupted partial copy');}fs.writeSync(1,'PAUSED\\n');return new Promise(()=>{});}return original.call(this,file,...rest);};syncBuiltinESMExports();
+const{openReleaseTransaction}=await import(${JSON.stringify(moduleUrl)});await openReleaseTransaction(args);`;
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script, JSON.stringify({ stateDir: f.stateDir, identity, files }), phase], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const kill = () => { if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); }; t.after(kill);
+    await new Promise((resolve, reject) => { const timer = setTimeout(() => reject(Error('Owned initialization pause was not reached')), 5000); child.stdout.once('data', () => { clearTimeout(timer); resolve(); }); child.once('error', reject); child.once('exit', () => { clearTimeout(timer); reject(Error('Owned initialization child exited before pause')); }); });
+    assert.equal(JSON.parse(readFileSync(path.join(f.stateDir, 'initialization.json'))).kind, 'reader-release-transaction-initialization');
+    if (phase === 'source') assert(!readdirSync(f.stateDir).includes('transaction.json'));
+    assert.deepEqual(readdirSync(path.join(f.stateDir, 'stage')), []);
+    const pendingBefore = readdirSync(path.join(f.stateDir, 'pending'));
+    if (phase === 'pending') assert.equal(pendingBefore.length, 1);
+    const exit = new Promise(resolve => child.once('exit', resolve)); kill(); await exit;
+    await assert.rejects(openReleaseTransaction({ stateDir: f.stateDir, identity: { ...identity, version: '1.2.4' }, files }), /identity or input bytes differ/);
+    const transaction = await openReleaseTransaction({ stateDir: f.stateDir, identity, files });
+    assert(readFileSync(transaction.files[0].file).equals(readFileSync(f.zip))); transaction.close();
+    for (const name of pendingBefore) assert.equal(readFileSync(path.join(f.stateDir, 'pending', name), 'utf8'), 'Authored interrupted partial copy');
+  }
+});
+
+test('ordinary missing input preserves owned initialization and resumes when that intended file becomes available', async t => {
+  const f = fixture(t), file = path.join(f.dir, 'later.zip'), files = [{ file }];
+  await assert.rejects(openReleaseTransaction({ stateDir: f.stateDir, identity, files }), { code: 'ENOENT' });
+  assert(readdirSync(f.stateDir).includes('initialization.json')); assert(!readdirSync(f.stateDir).includes('transaction.json'));
+  copyFileSync(f.zip, file);
+  const transaction = await openReleaseTransaction({ stateDir: f.stateDir, identity, files });
+  assert(readFileSync(transaction.files[0].file).equals(readFileSync(f.zip))); transaction.close();
+  // A prior completed state without the new marker is not poisoned by a bad resume.
+  rmSync(path.join(f.stateDir, 'initialization.json'));
+  await assert.rejects(openReleaseTransaction({ stateDir: f.stateDir, identity: { ...identity, version: '1.2.4' }, files }), /identity or input bytes differ/);
+  const legacy = await openReleaseTransaction({ stateDir: f.stateDir, identity, files }); legacy.close();
+});

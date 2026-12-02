@@ -24,6 +24,12 @@ function safeFailure(error) {
   return { ...(code ? { code } : {}), ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status } : {}) };
 }
 
+const transientCodes = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'EPIPE', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET', 'ERR_SSL_SSLV3_ALERT_BAD_RECORD_MAC', 'ERR_SSL_UNEXPECTED_EOF_WHILE_READING']);
+const transientRead = error => Number.isInteger(error?.status) ? [502, 503, 504].includes(error.status) : transientCodes.has(error?.code);
+const metadataHash = (release, includeAssets = true) => sha(canonical(Object.fromEntries(['id', 'tag_name', 'name', 'body', 'target_commitish', 'draft', 'prerelease', ...(includeAssets ? ['assets'] : [])]
+  .map(key => [key, key === 'assets' ? release.assets.map(asset => ({ ...asset })).sort((a, b) => a.id - b.id) : release[key]]))));
+const previousAsset = asset => Object.fromEntries(['id', 'name', 'state', 'size', 'digest', 'created_at'].filter(key => asset[key] !== undefined).map(key => [key, asset[key]]));
+
 function stateDirectory(directory) {
   const absolute = path.resolve(directory);
   try { lstatSync(absolute); }
@@ -45,16 +51,18 @@ function readRegular(file, root) {
 }
 
 /** No shell, token arguments, retry, or redirect. Errors omit credential-bearing child output. */
-export function githubCommand(args, { input, timeout = 45_000, encoding = 'utf8' } = {}) {
+export function githubCommand(args, { input, timeout = 45_000, encoding = 'utf8', maxBuffer = 20 * 1024 * 1024 } = {}) {
   return new Promise((resolve, reject) => {
     const officialArgs = args[0] === 'api' ? [...args, '--hostname', 'github.com'] : args;
-    const child = execFile('gh', officialArgs, { encoding, timeout, maxBuffer: 20 * 1024 * 1024 }, (error, stdout, stderr) => {
+    const child = execFile('gh', officialArgs, { encoding, timeout, maxBuffer }, (error, stdout, stderr) => {
       if (error) {
         const failure = new Error(/\bHTTP 404\b/.test(stderr) ? 'GitHub HTTP 404' : 'GitHub request unconfirmed');
         Object.assign(failure, safeFailure(error));
         const status = Number(/\bHTTP ([1-5]\d{2})\b/.exec(String(stderr))?.[1]);
         if (Number.isInteger(status)) failure.status = status;
         if (!failure.code && error.killed) failure.code = 'ETIMEDOUT';
+        if (!failure.code && /unexpected EOF|\bEOF\b|connection reset|broken pipe/i.test(String(stderr))) failure.code = 'ECONNRESET';
+        if (!failure.code && /(?:TLS handshake|connection|i\/o) (?:timed out|timeout)/i.test(String(stderr))) failure.code = 'ETIMEDOUT';
         reject(failure);
       } else resolve(stdout);
     });
@@ -185,35 +193,54 @@ export function createReleaseClient({ stateDir, identity = {}, files, tag, githu
     append({ kind: 'SESSION_STARTED' });
   } catch (error) { if (fd !== undefined) closeSync(fd); closeSync(lockFd); unlinkSync(lock); throw error; }
   const apiRoot = `repos/${repository}`;
-  async function read(endpoint, optional = false) {
+  function readFailure(phase, error) {
+    const diagnostic = safeFailure(error);
+    append({ kind: 'READ_FAILURE', phase,
+      ...(diagnostic.code ? { errorCode: diagnostic.code } : {}), ...(diagnostic.status ? { httpStatus: diagnostic.status } : {}) });
+  }
+  async function freshRead(endpoint, { phase, optional = false, binary = false, maxBuffer } = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
+      const separator = endpoint.includes('?') ? '&' : '?';
       try {
-        const separator = endpoint.includes('?') ? '&' : '?';
-        const value = await gh(['api', `${apiRoot}/${endpoint}${separator}_reader_nonce=${randomUUID()}`, '-H', 'Cache-Control: no-cache'], { timeout: 45_000 });
-        return typeof value === 'string' ? JSON.parse(value) : value;
+        return await gh(['api', `${apiRoot}/${endpoint}${separator}_reader_nonce=${randomUUID()}`,
+          ...(binary ? ['-H', 'Accept: application/octet-stream'] : []), '-H', 'Cache-Control: no-cache'],
+        { timeout: 45_000, ...(binary ? { encoding: null, maxBuffer } : {}) });
       } catch (error) {
-        if (optional && (error.status === 404 || /\bHTTP 404\b/.test(error.message))) return null;
-        if (attempt === 2) throw new Error('Fresh GitHub read unavailable; no write authorized');
+        if (optional && error.status === 404) return null;
+        readFailure(phase, error);
+        if (!transientRead(error) || attempt === 2) throw Object.assign(new Error('Fresh GitHub read unavailable; no write authorized'), safeFailure(error));
       }
     }
+  }
+  async function read(endpoint, optional = false) {
+    const value = await freshRead(endpoint, { phase: 'METADATA_GET', optional });
+    try { return typeof value === 'string' ? JSON.parse(value) : value; }
+    catch (error) { readFailure('METADATA_JSON', Object.assign(new Error('Invalid metadata JSON'), { code: 'JSON_PARSE_ERROR' })); throw new Error('Invalid metadata JSON'); }
+  }
+  function readValidation(phase, operation) {
+    try { return operation(); } catch (error) { readFailure(phase, error); throw error; }
   }
   async function pages(endpoint) {
     const all = [], ids = new Set();
     for (let page = 1; page <= 100; page++) {
       const rows = await read(`${endpoint}?per_page=100&page=${page}`);
-      assert.ok(Array.isArray(rows) && rows.length <= 100, 'Invalid GitHub page');
-      for (const row of rows) { id(row.id); assert.ok(!ids.has(row.id), 'Repeated GitHub page/ID'); ids.add(row.id); all.push(row); }
+      readValidation('METADATA_VALIDATION', () => {
+        assert.ok(Array.isArray(rows) && rows.length <= 100, 'Invalid GitHub page');
+        for (const row of rows) { id(row.id); assert.ok(!ids.has(row.id), 'Repeated GitHub page/ID'); ids.add(row.id); all.push(row); }
+      });
       if (rows.length < 100) return all;
     }
     throw new Error('GitHub pagination incomplete');
   }
   async function full(release) {
     id(release.id); const assets = await pages(`releases/${release.id}/assets`);
-    const names = new Set();
-    for (const asset of assets) {
-      safeName(asset.name); assert.ok(!names.has(asset.name), 'Duplicate remote asset name'); names.add(asset.name);
-      assert.ok(['uploaded', 'starter'].includes(asset.state), 'Unsupported incomplete remote asset state');
-    }
+    readValidation('METADATA_VALIDATION', () => {
+      const names = new Set();
+      for (const asset of assets) {
+        safeName(asset.name); assert.ok(!names.has(asset.name), 'Duplicate remote asset name'); names.add(asset.name);
+        assert.ok(['uploaded', 'starter'].includes(asset.state), 'Unsupported incomplete remote asset state');
+      }
+    });
     return { ...release, assets };
   }
   function reconcile(release) {
@@ -230,8 +257,15 @@ export function createReleaseClient({ stateDir, identity = {}, files, tag, githu
         else if (asset?.state === 'starter' && settled) conclusion = 'OWNED_STARTER_REQUIRES_EXPLICIT_CLEANUP';
       } else if (start.action === 'CREATE' && !release && settled) conclusion = 'SETTLED_REMOTE_ABSENT';
       else if (start.action === 'CREATE' && release && Object.entries(start.body).filter(([key]) => key !== 'make_latest').every(([key, value]) => release[key] === value)) conclusion = 'EXACT_RELEASE';
-      else if (start.action === 'PATCH' && release?.id === start.releaseId && Object.entries(start.body).filter(([key]) => key !== 'make_latest').every(([key, value]) => release[key] === value)) conclusion = 'EXACT_RELEASE';
-      else if (start.action === 'DELETE' && release?.id === start.releaseId && !release.assets.some(asset => asset.id === start.assetId)) conclusion = 'ASSET_ABSENT';
+      else if (start.action === 'PATCH' && release?.id === start.releaseId) {
+        if (Object.entries(start.body).filter(([key]) => key !== 'make_latest').every(([key, value]) => release[key] === value)) conclusion = 'EXACT_RELEASE';
+        else if (settled && start.beforeMetadataHash && metadataHash(release) === start.beforeMetadataHash) conclusion = 'KNOWN_NOT_APPLIED';
+      }
+      else if (start.action === 'DELETE' && release?.id === start.releaseId) {
+        if (!release.assets.some(asset => asset.id === start.assetId || asset.name === start.previousAsset?.name)) conclusion = 'ASSET_ABSENT';
+        else if (settled && start.previousAsset && release.assets.some(asset => asset.id === start.assetId
+          && sha(canonical(asset)) === start.previousAssetHash)) conclusion = 'KNOWN_NOT_APPLIED';
+      }
       assert.ok(conclusion, 'Historical unknown write not closed by fresh complete remote state');
       append({ kind: 'ACTION', status: 'RECONCILED', actionId: start.actionId, conclusion,
         ...(conclusion === 'OWNED_STARTER_REQUIRES_EXPLICIT_CLEANUP' ? { starter: release.assets.find(asset => asset.name === start.file.name) } : {}) });
@@ -285,7 +319,9 @@ export function createReleaseClient({ stateDir, identity = {}, files, tag, githu
     target(release);
     assert.ok(body.make_latest === 'false' || (body.make_latest === 'true' && /^v\d+\.\d+\.\d+$/.test(mutationTag)
       && (!identity.manifest || identity.manifest.product === 'mobile')), 'Only a mobile version may become Latest');
-    return write('PATCH', { releaseId: release.id, body }, async () => {
+    const before = await full(await read(`releases/${release.id}`));
+    assert.equal(metadataHash(before, false), metadataHash(release, false), 'Release metadata drift before PATCH');
+    return write('PATCH', { releaseId: release.id, body, beforeMetadataHash: metadataHash(before) }, async () => {
       const result = await rest('PATCH', `releases/${release.id}`, body); assert.equal(result.id, release.id);
       for (const [key, value] of Object.entries(body)) if (key !== 'make_latest') assert.equal(result[key], value, 'PATCH response differs');
       return full(result);
@@ -323,7 +359,7 @@ export function createReleaseClient({ stateDir, identity = {}, files, tag, githu
   const upload = (release, file) => performUpload(release, file);
   async function remove(release, asset, replacement) {
     target(release);
-    return write('DELETE', { releaseId: release.id, assetId: asset.id, replacement }, async () => {
+    return write('DELETE', { releaseId: release.id, assetId: asset.id, replacement, previousAsset: previousAsset(asset), previousAssetHash: sha(canonical(asset)) }, async () => {
       await rest('DELETE', `releases/assets/${id(asset.id)}`);
       const after = await full(await read(`releases/${release.id}`));
       assert.ok(!after.assets.some(row => row.id === asset.id || row.name === asset.name), 'Deleted asset still present'); return after;
@@ -336,7 +372,8 @@ export function createReleaseClient({ stateDir, identity = {}, files, tag, githu
     if (!asset) {
       const owned = events.find(row => row.status === 'STARTED' && row.action === 'DELETE' && row.releaseId === current.id
         && (!previousVerifiedAsset || row.assetId === previousVerifiedAsset.id) && row.replacement && canonical(row.replacement) === canonical({ name: file.name, bytes: file.bytes, sha256: file.sha256 })
-        && events.some(end => end.actionId === row.actionId && ['CONFIRMED', 'RECONCILED'].includes(end.status)));
+        && events.some(end => end.actionId === row.actionId && (end.status === 'CONFIRMED'
+          || (end.status === 'RECONCILED' && end.conclusion === 'ASSET_ABSENT'))));
       const initial = !previousVerifiedAsset && !release.assets?.some(row => row.name === file.name)
         && (current.draft || current.tag_name === 'desktop-stable');
       assert.ok(owned || initial, 'Missing feed has no authenticated replacement journal');
@@ -357,7 +394,8 @@ export function createReleaseClient({ stateDir, identity = {}, files, tag, githu
     assert.ok(file && asset.size === file.bytes && expected.some(row => canonical(row) === canonical({ name: file.name, bytes: file.bytes, sha256: file.sha256 })), 'Starter differs from reviewed files');
     const owned = events.find(start => start.status === 'STARTED' && start.action === 'UPLOAD' && start.session !== session
       && start.releaseId === current.id && start.previouslyMissing && start.file.name === asset.name && start.file.bytes === asset.size
-      && events.some(end => end.actionId === start.actionId && end.status === 'UNCONFIRMED' && end.settled
+      && events.some(end => ((end.actionId === start.actionId && end.status === 'UNCONFIRMED' && end.settled)
+        || (end.kind === 'OWNER_RECOVERED' && end.previousSession === start.session))
         && Date.parse(asset.created_at) >= Date.parse(start.at) - 1000 && Date.parse(asset.created_at) <= Date.parse(end.at) + 1000));
     assert.ok(owned && events.some(row => row.actionId === owned.actionId && row.status === 'RECONCILED'
       && row.starter?.id === asset.id && row.starter.created_at === asset.created_at
@@ -375,16 +413,19 @@ export function createReleaseClient({ stateDir, identity = {}, files, tag, githu
     assert.match(commit, /^[a-f0-9]{40}$/); const result = await read(`commits/${commit}`);
     assert.equal(result.sha, commit, 'Public commit differs'); return result.sha;
   }
-  async function download(asset) {
-    id(asset.id);
-    let text;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        text = await gh(['api', `${apiRoot}/releases/assets/${asset.id}?_reader_nonce=${randomUUID()}`, '-H', 'Accept: application/octet-stream', '-H', 'Cache-Control: no-cache'], { timeout: 45_000, encoding: null }); break;
-      } catch { if (attempt === 2) throw new Error('Fresh asset download unavailable'); }
-    }
-    const bytes = Buffer.isBuffer(text) ? text : Buffer.from(text, 'utf8');
-    assert.equal(bytes.length, asset.size, 'Downloaded asset length differs'); assert.equal(`sha256:${sha(bytes)}`, asset.digest, 'Downloaded asset hash differs'); return bytes;
+  async function download(asset, { maxBytes = 20 * 1024 * 1024 } = {}) {
+    let bytes;
+    try {
+      id(asset.id); assert.ok(Number.isSafeInteger(maxBytes) && maxBytes > 0 && maxBytes <= 20 * 1024 * 1024, 'Invalid metadata download bound');
+      assert.ok(Number.isSafeInteger(asset.size) && asset.size > 0 && asset.size <= maxBytes, 'Asset exceeds metadata download bound');
+      assert.match(asset.digest, /^sha256:[a-f0-9]{64}$/);
+    } catch (error) { readFailure('ASSET_VALIDATION', error); throw error; }
+    const text = await freshRead(`releases/assets/${asset.id}`, { phase: 'ASSET_GET', binary: true, maxBuffer: asset.size + 64 * 1024 });
+    try {
+      bytes = Buffer.isBuffer(text) ? text : Buffer.from(text, 'utf8');
+      assert.equal(bytes.length, asset.size, 'Downloaded asset length differs'); assert.equal(`sha256:${sha(bytes)}`, asset.digest, 'Downloaded asset hash differs');
+    } catch (error) { readFailure('ASSET_VALIDATION', error); throw error; }
+    return bytes;
   }
   return { resolve, create, patch, upload, replace, cleanupStarter, close, publicCommit, download, journalPath };
 }
