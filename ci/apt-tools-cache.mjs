@@ -9,6 +9,7 @@ const SELF = fileURLToPath(import.meta.url);
 const HASH = /^[a-f0-9]{64}$/;
 const PACKAGE = /^[a-z0-9][a-z0-9+.-]*(?::[a-z0-9][a-z0-9-]*)?(?:=[A-Za-z0-9.+:~_-]+)?$/;
 const DEB = /^[a-z0-9][A-Za-z0-9.+:%~_-]*\.deb$/;
+const MIRROR_URI = 'mirror+file:/etc/apt/apt-mirrors.txt';
 const SAFE = ['-o', 'Acquire::AllowInsecureRepositories=false', '-o', 'Acquire::AllowDowngradeToInsecureRepositories=false', '-o', 'Acquire::AllowWeakRepositories=false', '-o', 'APT::Get::AllowUnauthenticated=false', '-o', 'Acquire::Check-Valid-Until=true', '-o', 'Acquire::https::Verify-Peer=true', '-o', 'Acquire::https::Verify-Host=true', '-o', 'APT::Update::Error-Mode=any'];
 const DEFAULT_PATHS = { os: '/etc/os-release', config: '/etc/apt', keyrings: '/usr/share/keyrings', lists: '/var/lib/apt/lists', status: '/var/lib/dpkg/status', updates: '/var/lib/dpkg/updates', apt: '/usr/bin/apt-get', dpkg: '/usr/bin/dpkg', sudo: '/usr/bin/sudo', install: '/usr/bin/install', rootUid: 0 };
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -17,18 +18,18 @@ function context({ env = process.env, run = execFileSync, paths = {} } = {}) {
   assert(!env.APT_CONFIG && !env.DPKG_ROOT && !env.DPKG_ADMINDIR, 'APT environment overrides are forbidden');
   assert.equal(env.GITHUB_REPOSITORY, 'lwtlab/reader');
   assert(env.RUNNER_TEMP && env.GITHUB_REPOSITORY && env.GITHUB_SHA && env.GITHUB_RUN_ID && env.GITHUB_RUN_ATTEMPT && env.GITHUB_JOB);
-  assert.match(env.GITHUB_SHA, /^[a-f0-9]{40}$/);
+  assert.match(env.GITHUB_SHA, /^[a-f0-9]{40}$/); assert.match(env.GITHUB_JOB, /^[A-Za-z0-9_-]{1,128}$/);
   assert.match(env.GITHUB_RUN_ID, /^[1-9][0-9]*$/); assert.match(env.GITHUB_RUN_ATTEMPT, /^[1-9][0-9]*$/);
-  const temp = realpathSync(env.RUNNER_TEMP); assert.equal(temp, path.resolve(env.RUNNER_TEMP));
+  const temp = realpathSync(env.RUNNER_TEMP); assert(!/[\x00-\x1f]/.test(temp)); assert.equal(temp, path.resolve(env.RUNNER_TEMP));
   const p = { ...DEFAULT_PATHS, ...paths };
   const binding = { repository: env.GITHUB_REPOSITORY, sha: env.GITHUB_SHA, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, job: env.GITHUB_JOB, temporary: temp, helper: sha(readFileSync(SELF)) };
   const invoke = (binary, args) => {
     const options = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30 * 60_000, maxBuffer: 32 * 1024 * 1024, env: { ...env, LC_ALL: 'C', DEBIAN_FRONTEND: 'noninteractive' } };
     if (run !== execFileSync) return run(binary, args, options);
     const log = path.join(temp, 'reader-private-build.log');
-    const fd = openSync(log, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW, 0o600);
+    const fd = openSync(log, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
     try {
-      const metadata = fstatSync(fd); assert(metadata.isFile() && metadata.nlink === 1 && (metadata.mode & 0o777) === 0o600, 'Private APT log must be an independent mode-0600 file');
+      const metadata = fstatSync(fd); assert(metadata.isFile() && metadata.nlink === 1 && metadata.uid === process.getuid() && (metadata.mode & 0o777) === 0o600, 'Private APT log must be an independent mode-0600 file');
       appendFileSync(fd, `\n--- public-apt-tool ${path.basename(binary)} ---\n`);
       try {
         const stdout = execFileSync(binary, args, { ...options, stdio: ['ignore', 'pipe', fd] });
@@ -74,8 +75,36 @@ function filesUnder(directory, { ignore = [] } = {}) {
   }
   walk(directory, ''); return result;
 }
+function ubuntuHttpUri(raw, base = false) {
+  const u = new URL(raw); assert(['http:', 'https:'].includes(u.protocol) && !u.username && !u.password && !u.port && !u.search && !u.hash);
+  assert(/^https?:\/\/[a-z0-9.-]+\//.test(raw));
+  assert(/^(?:[a-z0-9-]+\.)*archive\.ubuntu\.com$|^(?:security|ports)\.ubuntu\.com$/.test(u.hostname), 'Only Ubuntu public package origins are cached');
+  const prefix = u.hostname === 'ports.ubuntu.com' ? '/ubuntu-ports/' : '/ubuntu/';
+  if (base) assert.equal(u.pathname, prefix, 'Mirror must use the public Ubuntu archive root');
+  else assert(u.pathname.startsWith(prefix + 'pool/'), 'Expected a public Ubuntu package path');
+  assert.equal(raw, u.href, 'Ubuntu URI must not normalize hidden path or authority content'); return u;
+}
+function poolPath(raw) {
+  assert(/^pool\/[A-Za-z0-9._+%~:/-]+\.deb$/.test(raw));
+  for (const segment of raw.split('/')) { const value = decodeURIComponent(segment); assert(value && value !== '.' && value !== '..' && !/[\/\\%\x00-\x20?#]/.test(value), 'Unsafe logical package path'); }
+}
+export function parseUbuntuMirrorList(data) {
+  assert(data.length > 0 && data.length <= 65_536); const text = data.toString('utf8'); assert.equal(Buffer.from(text).compare(data), 0); assert(!text.includes('\0'));
+  const mirrors = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line || line.startsWith('#')) continue;
+    const tab = line.indexOf('\t'), uri = tab < 0 ? line : line.slice(0, tab); ubuntuHttpUri(uri, true);
+    const tags = tab < 0 ? [] : line.slice(tab + 1).trim().split(/[ \t]+/).filter(Boolean);
+    for (const tag of tags) {
+      const m = /^(priority|arch|codename|component|lang|suite|type):([A-Za-z0-9][A-Za-z0-9+_.@-]*)$/.exec(tag); assert(m, 'Unsupported Ubuntu mirror metadata');
+      if (m[1] === 'priority') assert(/^(?:0|[1-9][0-9]{0,9})$/.test(m[2]) && Number(m[2]) <= 0xffffffff);
+    }
+    mirrors.push({ uri, tags });
+  }
+  assert(mirrors.length > 0 && mirrors.length <= 32); return mirrors;
+}
 function safeConfiguration(c) {
-  const config = filesUnder(c.p.config);
+  const config = filesUnder(c.p.config); let usesMirror = false;
   for (const [relative] of config) {
     const file = path.join(c.p.config, relative);
     if (/^(?:auth\.conf(?:\.d\/.*)?|auth\.conf\.d\/.*)$/.test(relative)) {
@@ -89,7 +118,9 @@ function safeConfiguration(c) {
         for (const key of match[1].split(',')) { assert(key.startsWith(c.p.keyrings + '/') || key.startsWith(c.p.config + '/')); assert.equal(realpathSync(key), path.resolve(key)); }
       }
       for (const raw of text.matchAll(/https?:\/\/[^\s\]]+/g)) { const u = new URL(raw[0]); assert(!u.username && !u.password && !u.search && !u.hash); }
-      assert(!/\b(?:file|cdrom|ftp|mirror(?:\+https?)?):/i.test(text), 'Only public HTTP(S) APT sources are supported');
+      for (const match of text.matchAll(/mirror\+file:[^\s\]]+/g)) { assert.equal(match[0], MIRROR_URI, 'Only the hosted Ubuntu mirrorlist is supported'); usesMirror = true; }
+      const remainder = text.replaceAll(MIRROR_URI, '');
+      assert(!/\b(?:file|copy|cdrom|ftp|mirror(?:\+[A-Za-z]+)?):/i.test(remainder), 'Only public HTTP(S) APT sources and the hosted Ubuntu mirrorlist are supported');
     }
     if (relative === 'apt.conf' || relative.startsWith('apt.conf.d/')) {
       const text = bytes(file).toString();
@@ -98,7 +129,12 @@ function safeConfiguration(c) {
       assert(!/\bDir\s*(?:::|\{)/i.test(text), 'APT path overrides are not supported');
     }
   }
-  return { config, keyrings: filesUnder(c.p.keyrings) };
+  const mirrors = [];
+  if (usesMirror) {
+    const physical = path.join(c.p.config, 'apt-mirrors.txt'); assert.equal(realpathSync(physical), physical, 'Mirrorlist must be physical within the APT config directory');
+    const data = bytes(physical); mirrors.push({ logical: MIRROR_URI, sha256: sha(data), entries: parseUbuntuMirrorList(data) });
+  }
+  return { config, keyrings: filesUnder(c.p.keyrings), mirrors };
 }
 function snapshot(c) {
   return { configuration: safeConfiguration(c), indexes: filesUnder(c.p.lists, { ignore: ['lock', 'partial', 'auxfiles'] }), dpkg: { status: sha(bytes(c.p.status)), updates: filesUnder(c.p.updates) } };
@@ -108,14 +144,17 @@ function packagesChecked(packages) {
   for (const name of packages) assert(typeof name === 'string' && PACKAGE.test(name), 'Explicit Debian package names only');
   assert.equal(new Set(packages).size, packages.length); return [...packages];
 }
-export function parseAptUris(text) {
+export function parseAptUris(text, { mirrors = [] } = {}) {
   const plan = [];
   for (const line of text.split('\n')) {
     if (!line.startsWith("'")) continue;
     const m = /^'([^']+)' ([^ ]+) ([1-9][0-9]*) SHA256:([a-f0-9]{64})$/.exec(line); assert(m, 'Expected SHA256 APT URI record');
-    const [, uri, filename, size, hash] = m, u = new URL(uri);
-    assert(['http:', 'https:'].includes(u.protocol) && !u.username && !u.password && !u.search && !u.hash);
-    assert(/^(?:[a-z0-9-]+\.)*archive\.ubuntu\.com$|^(?:security|ports)\.ubuntu\.com$/.test(u.hostname), 'Only Ubuntu public package origins are cached');
+    const [, uri, filename, size, hash] = m;
+    if (uri.startsWith(MIRROR_URI + '/')) {
+      const bound = mirrors.filter(item => item.logical === MIRROR_URI); assert.equal(bound.length, 1, 'Logical Ubuntu mirror URI requires the verified physical list'); assert(HASH.test(bound[0].sha256));
+      assert(bound[0].entries.length > 0); for (const entry of bound[0].entries) ubuntuHttpUri(entry.uri, true);
+      poolPath(uri.slice(MIRROR_URI.length + 1));
+    } else { const u = ubuntuHttpUri(uri); const prefix = u.hostname === 'ports.ubuntu.com' ? '/ubuntu-ports/' : '/ubuntu/'; poolPath(u.pathname.slice(prefix.length)); }
     assert(DEB.test(filename) && !filename.includes('..') && !/%(?:2f|5c|00)/i.test(filename));
     const count = Number(size); assert(Number.isSafeInteger(count) && count <= 512 * 1024 * 1024);
     plan.push({ uri, filename, bytes: count, sha256: hash });
@@ -138,7 +177,7 @@ function planArchive(directory) {
 }
 function resolve(c, record, empty) {
   planArchive(empty);
-  const result = parseAptUris(c.privileged(c.p.apt, [...SAFE, ...archiveArgs(empty), '--print-uris', '-o', 'Acquire::ForceHash=SHA256', ...requestArgs(record)]));
+  const result = parseAptUris(c.privileged(c.p.apt, [...SAFE, ...archiveArgs(empty), '--print-uris', '-o', 'Acquire::ForceHash=SHA256', ...requestArgs(record)]), { mirrors: record.snapshot.configuration.mirrors });
   planArchive(empty); return result;
 }
 function timed(c, name, operation) { const start = performance.now(); try { return operation(); } catch (error) { error.aptStage = name; throw error; } finally { c.timings[name] = Math.round(performance.now() - start); } }
@@ -225,6 +264,18 @@ export function installAptTools({ state, cacheDir, output: out, ...options }) {
   output(out, { status: record.cache.status, cache_dir: cacheDir, download_bytes: record.cache.downloadedBytes });
   return { status: 'PASS', phase: record.phase, key: record.key, cache: record.cache, timings: record.timings };
 }
+function retainCliFailure(error) {
+  try {
+    const c = context(); const file = path.join(c.temp, 'reader-private-build.log');
+    const fd = openSync(file, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
+    try {
+      const s = fstatSync(fd); assert(s.isFile() && s.nlink === 1 && s.uid === process.getuid() && (s.mode & 0o777) === 0o600);
+      const details = []; let current = error;
+      for (let i = 0; current && i < 4; i++, current = current.cause) details.push(String(current.stack ?? current).slice(0, 8192));
+      appendFileSync(fd, `\nAPT helper contract failure\n${details.join('\nCaused by: ')}\n`);
+    } finally { closeSync(fd); }
+  } catch { /* Invalid environments or unsafe diagnostic paths receive no private write. */ }
+}
 if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
   try {
     const [command, ...args] = process.argv.slice(2), flags = {};
@@ -238,5 +289,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
     if (command === 'plan') { assert(flags['--packages-json'] && !flags['--cache-dir']); result = planAptTools({ state: flags['--state'], packages: JSON.parse(bytes(flags['--packages-json'])), noInstallRecommends: flags['--no-install-recommends'] ?? false, output: flags['--output'] }); }
     else { assert.equal(command, 'install'); assert(!flags['--packages-json'] && !flags['--no-install-recommends']); result = installAptTools({ state: flags['--state'], cacheDir: flags['--cache-dir'], output: flags['--output'] }); }
     console.log(json(result));
-  } catch (error) { const stages = ['updateMs', 'resolveMs', 'restoreVerifyMs', 'copyMs', 'downloadMs', 'downloadVerifyMs', 'installMs']; console.error(json({ status: 'REJECTED', stage: stages.includes(error.aptStage) ? error.aptStage : 'CONTRACT', reason: 'Public APT cache preparation rejected' })); process.exitCode = 1; }
+  } catch (error) { retainCliFailure(error); const stages = ['updateMs', 'resolveMs', 'restoreVerifyMs', 'copyMs', 'downloadMs', 'downloadVerifyMs', 'installMs']; console.error(json({ status: 'REJECTED', stage: stages.includes(error.aptStage) ? error.aptStage : 'CONTRACT', reason: 'Public APT cache preparation rejected' })); process.exitCode = 1; }
 }

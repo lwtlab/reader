@@ -14,7 +14,16 @@ there is no arbitrary APT argument or shell-command input. `--no-remove` is
 stricter than the original `-y` invocation: APT must fail at planning if a removal
 is required; the helper never silently changes the requested plan. Ubuntu 24.04 amd64 and
 arm64 are supported. Package downloads must originate from the Ubuntu archive,
-security or ports domains. Existing source authentication overrides, authenticated
+security or ports domains. The hosted runner's exact `mirror+file:/etc/apt/apt-mirrors.txt` transport is
+also supported. Its physical, independent regular list is read and hashed into
+the key and snapshot. List entries must be public HTTP(S) Ubuntu archive roots;
+only the official priority/arch/codename/component/lang/suite/type metadata is
+accepted. Credentials, unknown protocols/origins/paths, filesystem redirects and links are
+rejected. APT's logical `mirror+file:.../pool/...` URI is retained verbatim and
+accepted only with that validated list binding; it is never relabelled as a
+particular selected HTTP mirror. Other local/mirror sources are unsupported.
+
+Existing source authentication overrides, authenticated
 repositories, configuration path overrides and inherited APT/DPKG path overrides
 are rejected. Signature verification, valid-until and TLS checks remain enabled;
 `APT::Update::Error-Mode=any` prevents a failed update silently reusing stale
@@ -99,7 +108,10 @@ Receipts separate update, resolution, restored-byte verification, copy,
 download-only, completed-byte verification and installation time in milliseconds.
 The default real subprocess transport appends tool stdout, stderr and bounded
 failure details to the existing `RUNNER_TEMP/reader-private-build.log`, opened
-no-follow as a regular, single-link, mode-0600 file. Console failures expose only
+no-follow/nonblocking as a current-user-owned regular, single-link, mode-0600
+file. CLI assertion/schema failures also retain their bounded original stack and
+cause chain there after job-environment validation; invalid environments and
+unsafe log paths receive no diagnostic write. Console failures expose only
 a fixed stage code; no raw tool output is printed publicly. Injected authored
 transports do not write this log. It is never a cache input.
 
@@ -136,3 +148,14 @@ defaults to MD5 unless explicitly overridden. Its output alone is not repository
 authentication; the fresh signed update and final ordinary installation remain
 necessary. See [apt-secure](https://manpages.debian.org/bookworm/apt/apt-secure.8.en.html)
 for the Release→Packages→package digest trust chain.
+
+The [runner image configuration](https://github.com/actions/runner-images/blob/main/images/ubuntu/scripts/build/configure-apt-sources.sh)
+uses the physical list with Azure/archive/security priority metadata.
+[APT 2.8's mirror documentation](https://github.com/Debian/apt/blob/2.8.0/doc/apt-transport-mirror.1.xml)
+defines this format. `ArchiveURI` concatenates the original repository URI and
+encoded package path before print-URI output, so mirror transport selection is
+not an HTTP normalization step. A local, network-disabled Ubuntu24.04.4/apt2.8.3
+container diagnostic with an authored local package index confirmed the actual
+logical URI schema; the production parser accepted those exact bytes and rejected
+unbound/traversal variants. This is a schema diagnostic only: it executed no
+signed update, download or install and grants no hosted cache/Full qualification.

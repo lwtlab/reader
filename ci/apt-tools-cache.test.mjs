@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, unlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { aptRequestProfileKey, installAptTools, parseAptUris, planAptTools, verifyFreshAptState } from './apt-tools-cache.mjs';
+import { aptRequestProfileKey, installAptTools, parseAptUris, parseUbuntuMirrorList, planAptTools, verifyFreshAptState } from './apt-tools-cache.mjs';
 const sha = b => createHash('sha256').update(b).digest('hex');
 function fixture(t) {
   const root = realpathSync(mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'reader-apt-authored-'))); chmodSync(root, 0o755); t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -187,4 +189,68 @@ for (const kind of ['symlink', 'hardlink', 'permissions']) test(`private diagnos
   const log = path.join(f.root, 'reader-private-build.log');
   if (kind === 'symlink') symlinkSync(original, log); else if (kind === 'hardlink') linkSync(original, log); else { writeFileSync(log, 'authored-existing-log'); chmodSync(log, 0o644); }
   assert.throws(() => f.planNow()); assert.equal(readFileSync(original, 'utf8'), 'authored-existing-log'); assert(!existsSync(path.join(f.state, 'apt-state.json')));
+});
+
+const mirrorUri = 'mirror+file:/etc/apt/apt-mirrors.txt';
+const hostedMirrorBytes = Buffer.from('http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n');
+function mirrorFixture(t) {
+  const f = fixture(t); writeFileSync(path.join(f.paths.config, 'apt-mirrors.txt'), hostedMirrorBytes);
+  writeFileSync(path.join(f.paths.config, 'sources.list'), `deb ${mirrorUri} noble main\n`);
+  f.item.uri = `${mirrorUri}/pool/main/a/authored/authored_1.0_amd64.deb`; return f;
+}
+
+test('hosted Ubuntu mirrorlist schema retains logical APT URI and binds exact public list bytes', t => {
+  const f = mirrorFixture(t); const result = f.planNow(); const record = JSON.parse(readFileSync(path.join(f.state, 'apt-state.json')));
+  assert.equal(record.plan[0].uri, f.item.uri); assert.equal(record.snapshot.configuration.mirrors[0].sha256, sha(hostedMirrorBytes));
+  assert.equal(record.snapshot.configuration.mirrors[0].logical, mirrorUri); assert.equal(record.snapshot.configuration.mirrors[0].entries.length, 3);
+  assert.equal(installAptTools({ state: f.state, ...f.options }).phase, 'installed');
+  const other = mirrorFixture(t); writeFileSync(path.join(other.paths.config, 'apt-mirrors.txt'), hostedMirrorBytes.toString().replace('priority:1', 'priority:4'));
+  assert.notEqual(result.key, other.planNow().key);
+  writeFileSync(path.join(f.paths.config, 'apt-mirrors.txt'), hostedMirrorBytes.toString().replace('priority:1', 'priority:4'));
+  assert.throws(() => verifyFreshAptState(f.state, f.options), /drifted/);
+});
+
+test('official metadata fields support priority and repeated architecture selectors without weakening origins', () => {
+  const entries = parseUbuntuMirrorList(Buffer.from('# public metadata\nhttps://archive.ubuntu.com/ubuntu/\tpriority:1 arch:amd64 arch:all type:deb codename:noble suite:noble-updates component:main lang:en\n'));
+  assert.equal(entries[0].tags.length, 8);
+});
+for (const attack of ['file:/srv/local/ubuntu/\n', 'ftp://archive.ubuntu.com/ubuntu/\n', 'https://private.invalid/ubuntu/\n', 'https://user:password@archive.ubuntu.com/ubuntu/\n', 'https://archive.ubuntu.com/ubuntu/?secret=x\n', 'https://archive.ubuntu.com/ubuntu/\ttrusted:yes\n', 'https://archive.ubuntu.com/other/\n']) test('unsafe mirrorlist entry is rejected before updating indexes', t => {
+  const f = mirrorFixture(t); writeFileSync(path.join(f.paths.config, 'apt-mirrors.txt'), attack); assert.throws(() => f.planNow()); assert(!f.trace.some(x => x.args.includes('update')));
+});
+for (const kind of ['symlink', 'hardlink', 'other-path', 'other-transport']) test(`mirror source rejects ${kind} instead of rewriting global configuration`, t => {
+  const f = mirrorFixture(t), file = path.join(f.paths.config, 'apt-mirrors.txt');
+  if (kind === 'symlink' || kind === 'hardlink') {
+    const target = path.join(f.root, 'outside-mirrors.txt'); writeFileSync(target, hostedMirrorBytes); unlinkSync(file);
+    if (kind === 'symlink') symlinkSync(target, file); else linkSync(target, file);
+  } else writeFileSync(path.join(f.paths.config, 'sources.list'), `deb ${kind === 'other-path' ? 'mirror+file:/etc/apt/other.txt' : 'mirror+https://archive.ubuntu.com/mirrors.txt'} noble main\n`);
+  assert.throws(() => f.planNow()); assert(!f.trace.some(x => x.args.includes('update')));
+});
+
+test('logical mirror package paths require verified list and reject traversal and authority tricks', () => {
+  const record = { logical: mirrorUri, sha256: sha(hostedMirrorBytes), entries: parseUbuntuMirrorList(hostedMirrorBytes) };
+  const good = `'${mirrorUri}/pool/main/a/authored/authored_1.0_amd64.deb' authored_1.0_amd64.deb 3 SHA256:${'a'.repeat(64)}`;
+  assert.throws(() => parseAptUris(good)); assert.equal(parseAptUris(good, { mirrors: [record] })[0].uri, `${mirrorUri}/pool/main/a/authored/authored_1.0_amd64.deb`);
+  for (const malformed of [good.replace('/pool/', '/pool/../'), good.replace('/pool/', '/pool/%2e%2e/'), good.replace('/pool/', '/pool/%252f/'), good.replace('/pool/', '/pool//'), good.replace('apt-mirrors.txt/pool', 'apt-mirrors.txt.evil/pool')]) assert.throws(() => parseAptUris(malformed, { mirrors: [record] }));
+});
+
+function cliSchemaFailure(f, env = f.env) {
+  const file = path.join(f.root, 'invalid-packages.json'); writeFileSync(file, '{"authored-private-schema-marker":');
+  return spawnSync(process.execPath, [fileURLToPath(new URL('./apt-tools-cache.mjs', import.meta.url)), 'plan', '--state', f.state, '--packages-json', file], { env, encoding: 'utf8', timeout: 10_000 });
+}
+
+test('real CLI schema failure keeps bounded original stack private and exposes only finite public contract code', t => {
+  const f = fixture(t), result = cliSchemaFailure(f); assert.equal(result.status, 1); assert.equal(result.stdout, '');
+  assert.deepEqual(JSON.parse(result.stderr), { status: 'REJECTED', stage: 'CONTRACT', reason: 'Public APT cache preparation rejected' });
+  assert(!result.stderr.includes(f.root)); assert(!result.stderr.includes('SyntaxError'));
+  const log = readFileSync(path.join(f.root, 'reader-private-build.log'), 'utf8'); assert(log.includes('SyntaxError') && log.includes('APT helper contract failure')); assert(log.length < 35_000);
+});
+
+test('invalid job environment cannot cause CLI schema details to be written to an arbitrary supplied temp', t => {
+  const f = fixture(t); const result = cliSchemaFailure(f, { ...f.env, GITHUB_REPOSITORY: 'untrusted/private' });
+  assert.equal(result.status, 1); assert.equal(JSON.parse(result.stderr).stage, 'CONTRACT'); assert(!existsSync(path.join(f.root, 'reader-private-build.log')));
+});
+
+test('CLI contract diagnostics refuse a redirected private log', t => {
+  const f = fixture(t), outside = path.join(f.root, 'other-private.log'); writeFileSync(outside, 'authored unchanged', { mode: 0o600 }); symlinkSync(outside, path.join(f.root, 'reader-private-build.log'));
+  assert.equal(cliSchemaFailure(f).status, 1); assert.equal(readFileSync(outside, 'utf8'), 'authored unchanged');
 });
