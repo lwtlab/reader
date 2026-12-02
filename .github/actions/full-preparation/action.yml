@@ -52,7 +52,7 @@ runs:
         --cache-dir "${{ steps.system-plan.outputs.cache_dir }}"
         --output "$GITHUB_OUTPUT"
     - name: Save verified public system package downloads
-      if: inputs.phase == 'system' && steps.system-install.outputs.download_bytes != '0'
+      if: github.ref == 'refs/heads/main' && inputs.phase == 'system' && steps.system-install.outputs.download_bytes != '0'
       continue-on-error: true
       uses: actions/cache/save@v4
       with:
@@ -107,7 +107,7 @@ runs:
         --cache-dir "${{ steps.browser-apt-plan.outputs.cache_dir }}"
         --output "$GITHUB_OUTPUT"
     - name: Save verified public browser system package downloads
-      if: inputs.phase == 'browsers' && steps.browser-plan.outputs.plan_status == 'NEEDS_INSTALL' && steps.browser-apt-install.outputs.download_bytes != '0'
+      if: github.ref == 'refs/heads/main' && inputs.phase == 'browsers' && steps.browser-plan.outputs.plan_status == 'NEEDS_INSTALL' && steps.browser-apt-install.outputs.download_bytes != '0'
       continue-on-error: true
       uses: actions/cache/save@v4
       with:

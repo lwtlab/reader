@@ -76,3 +76,30 @@ verification and installation costs separately; a second command in one already-
 not an end-to-end cache saving. Only after the preparation recipe is frozen should a fresh Full
 measure preparation, graph and total time and grant a new source qualification. Neither authored
 controls nor a tools-only run can stand in for Full or prove a speedup.
+
+## Hosted cold/warm measurement
+
+After this public workflow is reviewed and merged into the default branch, dispatch
+`full-preparation-checks.yml` with `mode=cold-and-warm`. It checks out only public delivery
+code and installs the locked public Playwright tools. It never checks out private source,
+qualifies an application, signs a package or publishes a Release. The two jobs use fresh
+Ubuntu 24.04 VMs. The cold job deliberately skips restores, but saves only verified downloads;
+the warm job requires an exact cache hit whenever the fresh signed plan has any downloads.
+A zero-download closure is `NOT_REQUIRED`, never an invented hit. Changed package candidates
+or repository configuration may legitimately yield a new exact key and require a new cold run.
+
+The reusable `.github/actions/full-preparation` action accepts `phase=system|browsers` and
+`cache-mode=normal|cold|warm`. Run system first. Browser projects are either the source-free
+`ci/full-preparation-tools` or Full's actual `source/apps/reader`. Cache misses in normal mode
+use ordinary authenticated downloads. Cache service failures fall back to ordinary downloads;
+restored corrupt or incomplete bytes fail. Authentication, normal installation and actual browser
+launches remain mandatory on a hit. Only public main-origin jobs save caches after verified installation; frozen Full consumers
+restore read-only. Saves do not depend on a later application test passing.
+
+`reader-full-preparation-results/{system,browsers}.json` contains job-bound counts, digests,
+actual versions and durations. System and browser APT update, resolve, restore verification,
+copy, download verification and install timings are separate from cache transfer, Docker,
+browser downloads and Chrome. Raw APT plans, repository configuration, paths and subprocess
+output stay in the existing encrypted log, never in the public receipts or cache. Use original
+artifact ZIP digest/CRC and job identity when retaining this evidence. A tools-only PASS is
+preparation evidence; only the unchanged Full graph can qualify private source.
