@@ -1,0 +1,89 @@
+name: Verify public Full preparation
+run-name: Public Full preparation ${{ inputs.mode }}
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Real public tool preparation; no private checkout or Full qualification
+        type: choice
+        default: cold-and-warm
+        options: [cold-and-warm, cold, warm]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  cold:
+    if: inputs.mode != 'warm'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+          cache: npm
+          cache-dependency-path: ci/full-preparation-tools/package-lock.json
+      - name: Install only the locked public Playwright tools
+        run: npm --prefix ci/full-preparation-tools ci --ignore-scripts
+      - uses: ./.github/actions/full-preparation
+        with:
+          phase: system
+          cache-mode: cold
+      - uses: ./.github/actions/full-preparation
+        with:
+          phase: browsers
+          cache-mode: cold
+      - name: Encrypt tool preparation logs
+        if: always()
+        run: node ci/seal-log.mjs
+      - name: Upload bounded preparation receipts and encrypted log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-preparation-cold-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/reader-full-preparation-results/*.json
+            ${{ runner.temp }}/reader-private-build.log.enc.json
+          if-no-files-found: error
+          retention-days: 7
+  warm:
+    needs: cold
+    if: ${{ always() && (inputs.mode == 'warm' || (inputs.mode == 'cold-and-warm' && needs.cold.result == 'success')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.0
+          cache: npm
+          cache-dependency-path: ci/full-preparation-tools/package-lock.json
+      - name: Install only the locked public Playwright tools
+        run: npm --prefix ci/full-preparation-tools ci --ignore-scripts
+      - uses: ./.github/actions/full-preparation
+        with:
+          phase: system
+          cache-mode: warm
+      - uses: ./.github/actions/full-preparation
+        with:
+          phase: browsers
+          cache-mode: warm
+      - name: Encrypt tool preparation logs
+        if: always()
+        run: node ci/seal-log.mjs
+      - name: Upload bounded preparation receipts and encrypted log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-preparation-warm-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/reader-full-preparation-results/*.json
+            ${{ runner.temp }}/reader-private-build.log.enc.json
+          if-no-files-found: error
+          retention-days: 7
