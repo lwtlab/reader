@@ -83,6 +83,15 @@ Browser downloads remain the original Chromium, Firefox and WebKit installations
 its original official stable installation on every run, even when a Chrome executable already
 exists. All four engines are actually launched and closed afterward; original application
 preflight still runs in Full. No `which`-only readiness or older Chrome substitution is accepted.
+Only Chromium and Chrome receive the three Chromium-specific preparation flags; Firefox and
+WebKit use their own default launch arguments. Every engine must launch, report a version and close.
+
+A launch-only correction can retain the scoped evidence of unchanged completed signed-index APT
+plan/install/cache steps and successful downloads. The failed cold run remains failed. A fresh-VM
+warm run must still revalidate its current APT plans, restored bytes, installation and all four actual
+browser launches; old same-job state cannot qualify the new job. This avoids repeating an already
+proven cold transfer solely to diagnose a launch argument. A new Full still requires all 33 tasks.
+
 
 APT caches contain only the separate verified public `.deb` payloads. Do not cache preparation
 state/indexes, planning shims, `.links`, browser profiles, application `node_modules`, private

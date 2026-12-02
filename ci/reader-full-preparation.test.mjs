@@ -173,9 +173,16 @@ test('Playwright package identity is exact and CLI failures expose no raw values
 });
 
 test('browser launch verification closes every real API seam and rejects invalid returned versions', async () => {
-  let launched = 0, closed = 0;
-  const api = Object.fromEntries(['chromium', 'firefox', 'webkit'].map(name => [name, { launch: async options => { launched++; return { version: () => options.channel === 'chrome' ? versions.chrome : versions[name], close: async () => { closed++; } }; } }]));
+  let launched = 0, closed = 0; const optionsSeen = [];
+  const api = Object.fromEntries(['chromium', 'firefox', 'webkit'].map(name => [name, { launch: async options => { launched++; optionsSeen.push({name, options}); return { version: () => options.channel === 'chrome' ? versions.chrome : versions[name], close: async () => { closed++; } }; } }]));
   assert.deepEqual(await launchBrowsers(api), versions); assert.equal(launched, 4); assert.equal(closed, 4);
+  const chromiumArgs = ['--disable-updater-scheduler', '--no-sandbox', '--disable-dev-shm-usage'];
+  assert.deepEqual(optionsSeen, [
+    {name: 'chromium', options: {headless: true, timeout: 15000, args: chromiumArgs}},
+    {name: 'firefox', options: {headless: true, timeout: 15000}},
+    {name: 'webkit', options: {headless: true, timeout: 15000}},
+    {name: 'chromium', options: {headless: true, timeout: 15000, channel: 'chrome', args: chromiumArgs}},
+  ]);
   api.firefox.launch = async () => ({ version: () => 'authored-private-value', close: async () => { closed++; } });
   await assert.rejects(launchBrowsers(api)); assert.equal(closed, 6);
 });
