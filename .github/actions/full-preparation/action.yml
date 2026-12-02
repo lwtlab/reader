@@ -1,0 +1,143 @@
+name: Verified public Full preparation
+description: Cache only authenticated public APT downloads while retaining real installation and browser validation
+inputs:
+  phase:
+    description: system or browsers
+    required: true
+  playwright-root:
+    description: Workspace-relative project containing the locked Playwright installation
+    default: ci/full-preparation-tools
+  cache-mode:
+    description: normal, cold or warm; cold and warm are diagnostic assertions
+    default: normal
+outputs:
+  receipt:
+    description: Bounded phase receipt path
+    value: ${{ steps.summary.outputs.receipt }}
+runs:
+  using: composite
+  steps:
+    - name: Prepare owned tooling context
+      shell: bash
+      env:
+        PREPARATION_PHASE: ${{ inputs.phase }}
+        PREPARATION_CACHE_MODE: ${{ inputs.cache-mode }}
+        PREPARATION_PLAYWRIGHT_ROOT: ${{ inputs.playwright-root }}
+      run: |
+        mkdir -p source
+        node ci/full-preparation-summary.mjs start
+    - name: Plan authenticated system packages
+      id: system-plan
+      if: inputs.phase == 'system'
+      shell: bash
+      run: >-
+        node ci/private-step.mjs full-system-plan source node ../ci/apt-tools-cache.mjs plan
+        --state "$RUNNER_TEMP/reader-full-system-apt"
+        --packages-json "$GITHUB_WORKSPACE/ci/full-preparation-system-packages.json"
+        --output "$GITHUB_OUTPUT"
+    - name: Restore exact public system package downloads
+      if: inputs.phase == 'system' && inputs.cache-mode != 'cold'
+      continue-on-error: true
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.system-plan.outputs.cache_dir }}
+        key: ${{ steps.system-plan.outputs.key }}
+    - name: Verify and install system packages
+      id: system-install
+      if: inputs.phase == 'system'
+      shell: bash
+      run: >-
+        node ci/private-step.mjs full-system-install source node ../ci/apt-tools-cache.mjs install
+        --state "$RUNNER_TEMP/reader-full-system-apt"
+        --cache-dir "${{ steps.system-plan.outputs.cache_dir }}"
+        --output "$GITHUB_OUTPUT"
+    - name: Save verified public system package downloads
+      if: inputs.phase == 'system' && steps.system-install.outputs.download_bytes != '0'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.system-install.outputs.cache_dir }}
+        key: ${{ steps.system-plan.outputs.key }}
+    - name: Pull and verify the unchanged PostgreSQL image
+      if: inputs.phase == 'system'
+      shell: bash
+      run: >-
+        node ci/private-step.mjs full-docker-preparation source node ../ci/reader-full-preparation.mjs docker
+        --output "$RUNNER_TEMP/reader-full-docker.json"
+    - name: Plan the real locked browser system dependencies
+      id: browser-plan
+      if: inputs.phase == 'browsers'
+      shell: bash
+      env:
+        PREPARATION_PLAYWRIGHT_ROOT: ${{ inputs.playwright-root }}
+      run: >-
+        node ci/private-step.mjs full-browser-plan source node ../ci/reader-full-preparation.mjs browser-plan
+        --playwright-root "$GITHUB_WORKSPACE/$PREPARATION_PLAYWRIGHT_ROOT"
+        --apt-state "$RUNNER_TEMP/reader-full-system-apt"
+        --state "$RUNNER_TEMP/reader-full-browser-plan"
+        --output "$RUNNER_TEMP/reader-full-browser-plan-receipt.json"
+    - name: Plan authenticated missing browser system packages
+      id: browser-apt-plan
+      if: inputs.phase == 'browsers' && steps.browser-plan.outputs.plan_status == 'NEEDS_INSTALL'
+      shell: bash
+      env:
+        PREPARATION_PLAYWRIGHT_ROOT: ${{ inputs.playwright-root }}
+      run: >-
+        node ci/private-step.mjs full-browser-apt-plan source node ../ci/apt-tools-cache.mjs plan
+        --state "$RUNNER_TEMP/reader-full-browser-apt"
+        --packages-json "$RUNNER_TEMP/reader-full-browser-plan/required-packages.json"
+        --no-install-recommends
+        --output "$GITHUB_OUTPUT"
+    - name: Restore exact public browser system package downloads
+      if: inputs.phase == 'browsers' && steps.browser-plan.outputs.plan_status == 'NEEDS_INSTALL' && inputs.cache-mode != 'cold'
+      continue-on-error: true
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.browser-apt-plan.outputs.cache_dir }}
+        key: ${{ steps.browser-apt-plan.outputs.key }}
+    - name: Verify and install browser system packages
+      id: browser-apt-install
+      if: inputs.phase == 'browsers' && steps.browser-plan.outputs.plan_status == 'NEEDS_INSTALL'
+      shell: bash
+      env:
+        PREPARATION_PLAYWRIGHT_ROOT: ${{ inputs.playwright-root }}
+      run: >-
+        node ci/private-step.mjs full-browser-apt-install source node ../ci/apt-tools-cache.mjs install
+        --state "$RUNNER_TEMP/reader-full-browser-apt"
+        --cache-dir "${{ steps.browser-apt-plan.outputs.cache_dir }}"
+        --output "$GITHUB_OUTPUT"
+    - name: Save verified public browser system package downloads
+      if: inputs.phase == 'browsers' && steps.browser-plan.outputs.plan_status == 'NEEDS_INSTALL' && steps.browser-apt-install.outputs.download_bytes != '0'
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.browser-apt-install.outputs.cache_dir }}
+        key: ${{ steps.browser-apt-plan.outputs.key }}
+    - name: Download and launch browsers after verified system dependency installation
+      if: inputs.phase == 'browsers' && steps.browser-plan.outputs.plan_status == 'NEEDS_INSTALL'
+      shell: bash
+      env:
+        PREPARATION_PLAYWRIGHT_ROOT: ${{ inputs.playwright-root }}
+      run: >-
+        node ci/private-step.mjs full-browser-preparation source node ../ci/reader-full-preparation.mjs browsers
+        --playwright-root "$GITHUB_WORKSPACE/$PREPARATION_PLAYWRIGHT_ROOT"
+        --system-deps-ready
+        --apt-state "$RUNNER_TEMP/reader-full-browser-apt"
+        --output "$RUNNER_TEMP/reader-full-browsers.json"
+    - name: Download and launch browsers with already verified system dependencies
+      if: inputs.phase == 'browsers' && steps.browser-plan.outputs.plan_status == 'READY'
+      shell: bash
+      env:
+        PREPARATION_PLAYWRIGHT_ROOT: ${{ inputs.playwright-root }}
+      run: >-
+        node ci/private-step.mjs full-browser-preparation source node ../ci/reader-full-preparation.mjs browsers
+        --playwright-root "$GITHUB_WORKSPACE/$PREPARATION_PLAYWRIGHT_ROOT"
+        --apt-state "$RUNNER_TEMP/reader-full-system-apt"
+        --output "$RUNNER_TEMP/reader-full-browsers.json"
+    - name: Validate bounded preparation result
+      id: summary
+      shell: bash
+      env:
+        PREPARATION_PHASE: ${{ inputs.phase }}
+        PREPARATION_CACHE_MODE: ${{ inputs.cache-mode }}
+      run: node ci/full-preparation-summary.mjs finish --output "$GITHUB_OUTPUT"
