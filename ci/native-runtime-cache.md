@@ -12,6 +12,13 @@ original producer source SHA remains recorded when a later application reuses it
 The CI checkout and pinned delivery submodule are separate physical trees; reviewed Windows
 toolchain files must match by bytes, while collection and compilation use the same selected file.
 
+The cheap identity probe runs after frozen input verification and native tool setup, before
+installing private application dependencies. It uses Node's built-in TypeScript support and
+an authored tiny C/C++ project; it needs source files and native tools, not installed app
+packages. Identity failure stops before the expensive installation. This ordering does not
+skip that installation, complete runtime contracts, compiler privacy controls, fresh kit
+preparation or downstream acceptance, including in `runtime_only` diagnostics.
+
 Only a manual run of the fixed workflow on public `main` may write the cache. Before saving,
 the workflow prepares and verifies the real runtime, exports the native closure, and scans
 the exact compressed archive, both metadata files, and decoded native directory. It separately

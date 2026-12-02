@@ -220,12 +220,6 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libgtk-3-0 libnss3 libasound2 libgbm1 libxss1 libfuse2 xvfb xauth openbox x11-utils iproute2
 
-      - name: Install private application dependencies
-        timeout-minutes: 10
-        env:
-          READER_INSTALL_NETWORK: direct
-        run: node ci/private-step.mjs dependencies source/apps/reader bash --noprofile --norc scripts/install.sh --frozen-lockfile
-
       - name: Initialize pinned local speech source
         if: inputs.include_runtime
         run: node ci/private-step.mjs speech-source source git -c submodule.third_party/llama.cpp-upstream.url=https://github.com/ggml-org/llama.cpp.git submodule update --init -- third_party/llama.cpp-upstream
@@ -259,6 +253,30 @@ jobs:
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-zlib
 
+      - name: Compute native runtime cache identity
+        id: native-cache-key
+        if: inputs.include_runtime && inputs.reuse_native_runtime
+        env:
+          BUILD_TARGET: ${{ matrix.id }}
+          READER_MEDIA_TOOLCHAIN: ${{ steps.reader-media-msys.outputs.msys2-location && format('{0}/ucrt64', steps.reader-media-msys.outputs.msys2-location) || '' }}
+        run: |
+          if [[ ! -f source/apps/reader/scripts/desktop-native-runtime-cache.mjs ]]; then
+            echo 'supported=false' >> "$GITHUB_OUTPUT"
+            echo 'This source predates native runtime caching; ordinary compilation remains enabled.'
+            exit 0
+          fi
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            export CMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ci/windows-native-release.cmake"
+          fi
+          node ci/private-step.mjs native-cache-identity source node apps/reader/scripts/desktop-native-runtime-cache.mjs identity --output "$RUNNER_TEMP/reader-native-identity.json"
+          node ci/desktop-native-runtime-cache.mjs key --identity "$RUNNER_TEMP/reader-native-identity.json" --target "$BUILD_TARGET"
+
+      - name: Install private application dependencies
+        timeout-minutes: 10
+        env:
+          READER_INSTALL_NETWORK: direct
+        run: node ci/private-step.mjs dependencies source/apps/reader bash --noprofile --norc scripts/install.sh --frozen-lockfile
+
       - name: Test complete runtime preparation contracts
         if: inputs.include_runtime
         run: >-
@@ -284,24 +302,6 @@ jobs:
           native/qwen3-asr/compat/prepare.py
           --source third_party/llama.cpp-upstream/tools/mtmd
           --output "$RUNNER_TEMP/reader-asr-overlay-preflight"
-
-      - name: Compute native runtime cache identity
-        id: native-cache-key
-        if: inputs.include_runtime && inputs.reuse_native_runtime
-        env:
-          BUILD_TARGET: ${{ matrix.id }}
-          READER_MEDIA_TOOLCHAIN: ${{ steps.reader-media-msys.outputs.msys2-location && format('{0}/ucrt64', steps.reader-media-msys.outputs.msys2-location) || '' }}
-        run: |
-          if [[ ! -f source/apps/reader/scripts/desktop-native-runtime-cache.mjs ]]; then
-            echo 'supported=false' >> "$GITHUB_OUTPUT"
-            echo 'This source predates native runtime caching; ordinary compilation remains enabled.'
-            exit 0
-          fi
-          if [[ "$RUNNER_OS" == "Windows" ]]; then
-            export CMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ci/windows-native-release.cmake"
-          fi
-          node ci/private-step.mjs native-cache-identity source node apps/reader/scripts/desktop-native-runtime-cache.mjs identity --output "$RUNNER_TEMP/reader-native-identity.json"
-          node ci/desktop-native-runtime-cache.mjs key --identity "$RUNNER_TEMP/reader-native-identity.json" --target "$BUILD_TARGET"
 
       - name: Restore exact native runtime cache
         id: native-cache-restore
