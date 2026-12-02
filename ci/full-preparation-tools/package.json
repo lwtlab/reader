@@ -1,0 +1,9 @@
+{
+  "name": "reader-public-full-preparation-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Public Playwright preparation diagnostics only; never application dependencies or payloads",
+  "dependencies": {
+    "playwright": "1.61.1"
+  }
+}
