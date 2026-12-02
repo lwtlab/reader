@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { installAptTools, parseAptUris, planAptTools, verifyFreshAptState } from './apt-tools-cache.mjs';
+const sha = b => createHash('sha256').update(b).digest('hex');
+function fixture(t) {
+  const root = realpathSync(mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'reader-apt-authored-'))); chmodSync(root, 0o755); t.after(() => rmSync(root, { recursive: true, force: true }));
+  const paths = { os: path.join(root, 'os-release'), config: path.join(root, 'apt'), keyrings: path.join(root, 'keyrings'), lists: path.join(root, 'lists'), status: path.join(root, 'dpkg-status'), updates: path.join(root, 'updates'), rootUid: process.getuid() };
+  for (const name of ['config', 'keyrings', 'lists', 'updates']) mkdirSync(paths[name]);
+  writeFileSync(paths.os, 'ID=ubuntu\nVERSION_ID="24.04"\n'); writeFileSync(path.join(paths.config, 'sources.list'), 'deb http://archive.ubuntu.com/ubuntu noble main\n');
+  writeFileSync(path.join(paths.keyrings, 'ubuntu.gpg'), 'authored-public-keyring'); writeFileSync(path.join(paths.lists, 'ubuntu_InRelease'), 'authored-signed-index-identity'); writeFileSync(paths.status, 'authored-clean-dpkg-state');
+  const env = { RUNNER_TEMP: root, GITHUB_REPOSITORY: 'lwtlab/reader', GITHUB_SHA: 'a'.repeat(40), GITHUB_RUN_ID: '17', GITHUB_RUN_ATTEMPT: '1', GITHUB_JOB: 'public-tools', ImageOS: 'ubuntu24', ImageVersion: '20261201.1' };
+  const payload = Buffer.from('authored-public-deb-bytes'); const item = { filename: 'authored_1.0_amd64.deb', uri: 'http://archive.ubuntu.com/ubuntu/pool/main/a/authored/authored_1.0_amd64.deb', bytes: payload.length, sha256: sha(payload) };
+  const f = { root, paths, env, payload, item, installed: false, trace: [], state: path.join(root, 'state'), plan: [item] };
+  f.run = (binary, original, options) => {
+    assert.equal(options.env.LC_ALL, 'C'); assert.equal(options.env.DEBIAN_FRONTEND, 'noninteractive');
+    let args = original;
+    if (binary === '/usr/bin/sudo') { assert.equal(args[0], '--'); [binary, ...args] = args.slice(1); }
+    f.trace.push({ binary, args: [...args] });
+    if (binary === '/usr/bin/install') {
+      if (args.includes('-d')) mkdirSync(args.at(-1), { mode: 0o755 });
+      else { copyFileSync(args.at(-2), args.at(-1)); chmodSync(args.at(-1), 0o644); }
+      return '';
+    }
+    if (binary === '/usr/bin/dpkg') { assert.deepEqual(args, ['--print-architecture']); return 'amd64\n'; }
+    assert.equal(binary, '/usr/bin/apt-get');
+    if (args[0] === '--version') return 'apt 2.8.3 (amd64)\n';
+    for (const flag of ['Acquire::AllowInsecureRepositories=false', 'Acquire::AllowDowngradeToInsecureRepositories=false', 'Acquire::AllowWeakRepositories=false', 'APT::Get::AllowUnauthenticated=false', 'Acquire::Check-Valid-Until=true', 'APT::Update::Error-Mode=any']) assert(args.includes(flag));
+    assert(!args.some(arg => ['--allow-unauthenticated', '--allow-downgrades', '--ignore-missing', '--fix-missing'].includes(arg)));
+    if (args.at(-1) === 'update') return 'fresh signed repository verification\n';
+    assert(args.includes('--yes') && args.includes('--no-remove') && args.includes('install') && args.at(-1) === 'ffmpeg');
+    if (args.includes('--print-uris')) { assert(args.includes('Acquire::ForceHash=SHA256')); assert(!args.includes('-s')); return (f.installed ? [] : f.plan).map(item => `'${item.uri}' ${item.filename} ${item.bytes} SHA256:${item.sha256}`).join('\n') + '\n'; }
+    const archive = args.find(arg => arg.startsWith('Dir::Cache::archives=')).slice('Dir::Cache::archives='.length);
+    if (args.includes('--download-only')) {
+      mkdirSync(path.join(archive, 'partial')); writeFileSync(path.join(archive, 'lock'), '');
+      // This deliberately models APT's size-only fast path. Our verifier must
+      // reject equal-size corruption before this production download step.
+      for (const item of f.plan) if (!existsSync(path.join(archive, item.filename))) writeFileSync(path.join(archive, item.filename), f.payload);
+    } else { f.installed = true; writeFileSync(paths.status, 'authored-installed-dpkg-state'); }
+    return 'normal apt operation\n';
+  };
+  f.options = { env, paths, run: f.run }; f.planNow = () => planAptTools({ state: f.state, packages: ['ffmpeg'], ...f.options });
+  return f;
+}
+function restore(f, source) { const directory = path.join(f.state, 'cache-debs'); mkdirSync(directory); copyFileSync(source, path.join(directory, f.item.filename)); return directory; }
+function aptDownloads(f) { return f.trace.filter(x => x.args.includes('--download-only')); }
+
+test('cold and warm perform fresh signed planning and normal installation with independent archives', t => {
+  const cold = fixture(t), a = cold.planNow(); const installed = installAptTools({ state: cold.state, ...cold.options });
+  assert.equal(a.phase, 'planned'); assert.equal(installed.cache.status, 'MISS'); assert.equal(installed.cache.downloadedBytes, cold.payload.length); assert.equal(installed.phase, 'installed');
+  assert.equal(verifyFreshAptState(cold.state, cold.options).phase, 'installed');
+  for (const timing of ['updateMs', 'resolveMs', 'restoreVerifyMs', 'copyMs', 'downloadMs', 'downloadVerifyMs', 'installMs']) assert(Number.isInteger(installed.timings[timing]));
+  const warm = fixture(t); warm.env.ImageVersion = 'different-runner-image-same-public-byte-inputs'; const b = warm.planNow(); assert.equal(a.key, b.key);
+  restore(warm, path.join(cold.state, 'cache-debs', cold.item.filename)); const result = installAptTools({ state: warm.state, ...warm.options });
+  assert.equal(result.cache.status, 'HIT'); assert.equal(result.cache.downloadedBytes, 0); assert.equal(result.cache.restoredBytes, warm.payload.length);
+  assert.equal(aptDownloads(warm).length, 1); assert.equal(warm.trace.filter(x => x.args.includes('update')).length, 1);
+  assert.equal(warm.trace.filter(x => x.args.includes('install') && !x.args.includes('--print-uris') && !x.args.includes('--download-only')).length, 1);
+  assert.equal(verifyFreshAptState(warm.state, warm.options).phase, 'installed');
+  assert.throws(() => installAptTools({ state: warm.state, ...warm.options }), /single-use/);
+});
+
+test('equal-size corrupt restored bytes fail before APT size-only cache acceptance', t => {
+  const f = fixture(t); f.planNow(); const dir = path.join(f.state, 'cache-debs'); mkdirSync(dir); writeFileSync(path.join(dir, f.item.filename), Buffer.alloc(f.payload.length, 0x78));
+  assert.throws(() => installAptTools({ state: f.state, ...f.options }), /SHA256 mismatch/); assert.equal(aptDownloads(f).length, 0); assert.equal(f.installed, false);
+});
+for (const kind of ['symlink', 'hardlink', 'extra', 'directory', 'missing']) test(`restored ${kind} is rejected without an installation`, t => {
+  const f = fixture(t); if (kind === 'missing') f.plan.push({ ...f.item, filename: 'required_1.0_amd64.deb' }); f.planNow(); const dir = path.join(f.state, 'cache-debs'); mkdirSync(dir); const target = path.join(dir, f.item.filename);
+  const original = path.join(f.root, 'original.deb'); writeFileSync(original, f.payload);
+  if (kind === 'symlink') symlinkSync(original, target);
+  else if (kind === 'hardlink') linkSync(original, target);
+  else if (kind === 'directory') mkdirSync(target);
+  else { writeFileSync(target, f.payload); if (kind === 'extra') writeFileSync(path.join(dir, 'unexpected.deb'), f.payload); }
+  assert.throws(() => installAptTools({ state: f.state, ...f.options })); assert.equal(f.installed, false); assert.equal(aptDownloads(f).length, 0);
+});
+for (const drift of ['index', 'dpkg', 'source', 'keyring', 'closure', 'run', 'attempt']) test(`${drift} drift invalidates planned proof`, t => {
+  const f = fixture(t); f.planNow();
+  if (drift === 'index') writeFileSync(path.join(f.paths.lists, 'ubuntu_InRelease'), 'new-index');
+  if (drift === 'dpkg') writeFileSync(f.paths.status, 'new-status');
+  if (drift === 'source') writeFileSync(path.join(f.paths.config, 'sources.list'), 'deb http://archive.ubuntu.com/ubuntu noble-updates main\n');
+  if (drift === 'keyring') writeFileSync(path.join(f.paths.keyrings, 'ubuntu.gpg'), 'new-public-key');
+  if (drift === 'closure') f.plan = [{ ...f.item, sha256: 'b'.repeat(64) }];
+  if (drift === 'run') f.env.GITHUB_RUN_ID = '18'; if (drift === 'attempt') f.env.GITHUB_RUN_ATTEMPT = '2';
+  assert.throws(() => verifyFreshAptState(f.state, f.options)); assert.equal(f.installed, false);
+});
+
+test('installed proof accepts expected dpkg change but rejects subsequent state drift', t => {
+  const f = fixture(t); f.planNow(); installAptTools({ state: f.state, ...f.options });
+  assert.equal(verifyFreshAptState(f.state, f.options).phase, 'installed'); writeFileSync(f.paths.status, 'later-dpkg-change');
+  assert.throws(() => verifyFreshAptState(f.state, f.options), /drifted/);
+});
+
+test('candidate dependency update changes exact key while unchanged signed public inputs remain reusable', t => {
+  const a = fixture(t), b = fixture(t); const old = a.planNow(); b.plan = [{ ...b.item, sha256: 'c'.repeat(64), filename: 'authored_1.1_amd64.deb' }]; assert.notEqual(old.key, b.planNow().key);
+});
+
+for (const source of ['deb [trusted=yes] http://archive.ubuntu.com/ubuntu noble main', 'deb [check-valid-until=no] http://archive.ubuntu.com/ubuntu noble main', 'deb file:/tmp/public noble main', 'deb https://user:password@archive.ubuntu.com/ubuntu noble main']) test('unsafe source configuration is rejected before update', t => {
+  const f = fixture(t); writeFileSync(path.join(f.paths.config, 'sources.list'), source); assert.throws(() => f.planNow()); assert(!f.trace.some(x => x.args.includes('update')));
+});
+
+test('URI parser requires explicit SHA256 and approved public origins, never shell syntax', () => {
+  const good = `'http://archive.ubuntu.com/ubuntu/pool/a.deb' a_1_amd64.deb 3 SHA256:${'a'.repeat(64)}`;
+  assert.equal(parseAptUris(good)[0].bytes, 3);
+  for (const text of [good.replace('SHA256:', 'MD5Sum:'), good.replace('archive.ubuntu.com', 'private.invalid'), good.replace('a_1_amd64.deb', '../a.deb'), good.replace('a_1_amd64.deb', 'a%2fescape.deb'), good + '\n' + good]) assert.throws(() => parseAptUris(text));
+});
+
+test('failed normal APT install never saves cache or creates an installed proof', t => {
+  const f = fixture(t); f.planNow(); const original = f.run;
+  const run = (binary, args, options) => { if (binary === '/usr/bin/sudo' && args.includes('install') && !args.includes('--print-uris') && !args.includes('--download-only')) throw Error('authored-install-failure'); return original(binary, args, options); };
+  assert.throws(() => installAptTools({ state: f.state, ...f.options, run }));
+  const record = JSON.parse(readFileSync(path.join(f.state, 'apt-state.json'))); assert.equal(record.phase, 'planned'); assert(!existsSync(path.join(f.state, 'cache-debs', f.item.filename)));
+});

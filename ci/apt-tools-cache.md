@@ -1,0 +1,113 @@
+# Public APT download cache for Full preparation
+
+This optimization caches only public Ubuntu `.deb` downloads. It never caches
+APT indexes, dpkg state, installed files, `/usr`, private source, model data,
+credentials, logs or application qualification. Every job still performs a fresh
+signed repository update, resolves its actual candidate/dependency download
+closure, verifies each restored file against that closure, and executes the
+ordinary APT installation. No native runtime or application qualification follows
+from a cache hit.
+
+The package array is supplied by the caller from the reviewed original Full
+package list. Options remain `--yes`, default recommendations and `--no-remove`;
+there is no arbitrary APT argument or shell-command input. Ubuntu 24.04 amd64 and
+arm64 are supported. Package downloads must originate from the Ubuntu archive,
+security or ports domains. Existing source authentication overrides, authenticated
+repositories, configuration path overrides and inherited APT/DPKG path overrides
+are rejected. Signature verification, valid-until and TLS checks remain enabled;
+`APT::Update::Error-Mode=any` prevents a failed update silently reusing stale
+indexes. Fresh indexes are job-local inputs and never part of the saved cache.
+
+## Two phases
+
+Run as the ordinary hosted runner user with its existing noninteractive sudo
+access. The helper uses fixed absolute system tools and creates a fresh root-owned
+APT archives directory. Its parents must permit the normal `_apt` sandbox user to
+traverse; the helper never selects root as APT's sandbox user. State is a fresh
+child directory of the physical `RUNNER_TEMP` directory. State files are mode 0600;
+only the parent traversal permission is public. Do not place user data there.
+
+```sh
+node ci/apt-tools-cache.mjs plan \
+  --state "$RUNNER_TEMP/reader-full-apt" \
+  --packages-json ci/full-preparation-system-packages.json \
+  --output "$GITHUB_OUTPUT"
+```
+
+`plan` runs fresh `apt-get update` and `apt-get --print-uris` with explicit
+`Acquire::ForceHash=SHA256`, using an empty archives directory. It writes `key`,
+`state`, `cache_dir` and `plan_sha256` step outputs. Use only the exact `key` in the
+standard pinned `actions/cache/restore`; do not configure broad restore keys.
+Restore **only** `cache_dir`, never the surrounding state directory.
+
+```sh
+node ci/apt-tools-cache.mjs install \
+  --state "$RUNNER_TEMP/reader-full-apt" \
+  --cache-dir "$RUNNER_TEMP/reader-full-apt/cache-debs" \
+  --output "$GITHUB_OUTPUT"
+```
+
+`install` first requires the original same-job/run/attempt/helper binding,
+configuration, signed indexes, dpkg status and dependency closure to be unchanged.
+An empty directory is a MISS; an exact complete file set can be a HIT. A partial
+set, extra file, directory, symlink, hardlink, unsafe filename or wrong size/SHA256
+fails preparation. Cache-service unavailability may use an empty directory and
+ordinary downloads; invalid restored content must not be relabelled as a MISS.
+
+Restored bytes are read through no-follow descriptors and SHA256-verified before
+copying into the fresh root-owned installation archive. The helper runs normal
+APT download-only, independently verifies the completed exact file set, checks
+state again, then runs the original APT install. The saved directory contains
+only those verified `.deb` files. A failed install does not populate a new cache.
+The resulting installed proof records the expected post-install dpkg state and
+requires the original package request to need no further downloads. It is valid
+only while those installed inputs remain unchanged.
+
+The exact key binds the helper, schema, OS/architecture, APT version, source,
+keyring and preference/configuration bytes, package request/options and the full
+resolved URI/filename/size/SHA256 closure. A newly selected security/updates
+version or dependency creates a new key. Runner image version is recorded for
+measurement but does not prevent reusing identical public downloads. Fresh index
+bytes are checked for state stability but not included in the cache key, so an
+unrelated repository update does not evict unchanged package bytes.
+
+## Integration and measurements
+
+The exported `planAptTools({state, packages, ...})` and
+`installAptTools({state, cacheDir, ...})` implement the same CLI operations.
+`verifyFreshAptState(state)` is read-only and returns
+`{status:'PASS', phase:'planned'|'installed', key, packages, planSha256}`.
+Browser OS-dependency reuse must require **installed**, then execute its own real
+Playwright dependency dry run. A plan alone does not establish installed libraries.
+The `run`, `env` and `paths` function parameters support authored tests; the CLI
+has no system-path, package-command or authentication-bypass override.
+
+Receipts separate update, resolution, restored-byte verification, copy,
+download-only, completed-byte verification and installation time in milliseconds.
+Cache-service transfer timing belongs to the calling workflow. Download byte
+counts describe the package closure missing from the validated cache, excluding
+fresh indexes and cache-service transfers. Do not equate their sum with wall time.
+
+Reuse the existing [public tool cache branch-scope policy](privacy-tools-cache.md):
+the writer workflow is public main-origin code and saves only after successful
+preparation; Full consumers restore read-only. No native producer receipt is
+invented for public distribution downloads. Keep the existing workflow permissions
+and cache-ref boundaries; never save private source or job state with the debs.
+
+The authored fake-APT tests model APT's size-only existing-file fast path and prove
+that equal-size corruption is rejected before APT sees it. They cover fresh
+cold/warm installs, post-install proofs, links/extras, dependency and state drift,
+unsafe repositories, failed installs and timing fields. They do **not** establish
+hosted APT trust, a hosted cache hit or measured Full speed improvement.
+
+```sh
+node --test ci/apt-tools-cache.test.mjs
+```
+
+APT 2.8's [archive cache fast path](https://github.com/Debian/apt/blob/2.8.0/apt-pkg/acquire-item.cc#L3308)
+accepts an already present file by size; relying on APT to re-hash restored bytes
+would be insufficient. The [print-URI implementation](https://github.com/Debian/apt/blob/2.8.0/apt-private/private-install.cc#L145)
+defaults to MD5 unless explicitly overridden. Its output alone is not repository
+authentication; the fresh signed update and final ordinary installation remain
+necessary. See [apt-secure](https://manpages.debian.org/bookworm/apt/apt-secure.8.en.html)
+for the Release→Packages→package digest trust chain.
