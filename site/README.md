@@ -47,6 +47,7 @@ After final-byte privacy, signature/native acceptance and actual publication, th
 This is a schema illustration, not paste-ready published metadata. Names must match the reviewed
 Reader version, OS, architecture and format: mac DMG/ZIP, win setup/portable EXE, linux DEB/AppImage.
 Each platform displays only its own published assets; absent targets remain unavailable.
+Windows and Linux cards, download links and installation headings are labelled experimental; macOS keeps its current label. This platform maturity label is independent of code signing and update authentication. The layout and published installer identities are unchanged.
 The build rejects foreign repositories, mismatched filenames/versions, incomplete checksums,
 duplicate downloads and an unknown update policy. `authenticated` identifies the enabled project-authenticated update path; it does not claim platform code signing. The actual signing status is recorded separately in `manifests/desktop-signing-status.json`. Android's existing tag, APK and Latest remain untouched.
 

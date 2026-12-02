@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 
 export const desktopPlatforms = [
   { id: 'darwin', title: 'macOS', anchor: 'macos', pending: 'Apple Silicon 与 Intel · DMG / ZIP' },
-  { id: 'win32', title: 'Windows', anchor: 'windows', pending: 'x64 · 安装版 / Portable' },
-  { id: 'linux', title: 'Linux', anchor: 'linux', pending: 'x64 · DEB / AppImage' },
+  { id: 'win32', title: 'Windows', anchor: 'windows', pending: 'x64 · 安装版 / Portable', experimental: true },
+  { id: 'linux', title: 'Linux', anchor: 'linux', pending: 'x64 · DEB / AppImage', experimental: true },
 ];
 const stableVersion = /^\d+\.\d+\.\d+$/;
 function publishedUrl(actual, suffix) {
@@ -46,7 +46,7 @@ export function releaseDownloads(channels) {
       assert.match(asset.sha256, /^[a-f0-9]{64}$/);
       assert.ok(Number.isSafeInteger(asset.bytes) && asset.bytes > 0);
       const architecture = asset.platform === 'darwin' ? (asset.arch === 'arm64' ? 'Apple Silicon' : 'Intel') : 'x64';
-      assets.push({ ...asset, label: `${platform.title} ${architecture} · ${format[1]}` });
+      assets.push({ ...asset, label: `${platform.title} ${architecture} · ${format[1]}${platform.experimental ? ' · 试验性' : ''}` });
     }
   }
   const extension = channels.extension;

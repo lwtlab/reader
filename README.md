@@ -8,6 +8,8 @@ See [repository maintenance](docs/maintaining.md) for product-scoped publishing,
 
 Current published desktop downloads, exact hashes and version are recorded in [download metadata](manifests/channels.json) and the [website](https://lwtlab.github.io/reader/downloads/). macOS arm64/x64 provides DMG/ZIP, Windows x64 provides NSIS/Portable, and Linux x64 provides AppImage/DEB. Chrome Web Store submission remains excluded.
 
+[Windows and Linux desktop builds are experimental](https://lwtlab.github.io/reader/downloads/); compatibility and performance are still being improved. Back up your library before use.
+
 [Current platform signing status](manifests/desktop-signing-status.json): only macOS has Developer ID signatures and accepted Apple notarization. Windows and Linux remain unsigned. Project Ed25519 update metadata authenticates target/version and payload bytes; it does not provide an OS publisher identity or remove Windows Unknown publisher/SmartScreen warnings.
 
 Published 0.26.0 installers keep updates disabled and require a manual installation of the first updater-enabled baseline. New enabled macOS, NSIS and AppImage builds separately request download and restart consent; ordinary Quit does not install. DEB authenticates/downloads before a separately confirmed system-installer handoff. Portable remains manual. The versioned archive and the dedicated production update feed have separate publication steps.

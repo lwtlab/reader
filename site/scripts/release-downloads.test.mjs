@@ -23,7 +23,7 @@ test('unpublished channels have no executable or store download links', () => {
 });
 test('reviewed metadata names all targets and separate Mac architectures', () => {
   assert.deepEqual(releaseDownloads(published()).assets.map(a => a.label), [
-    'macOS Apple Silicon · DMG', 'macOS Intel · ZIP', 'Windows x64 · 安装版', 'Linux x64 · AppImage',
+    'macOS Apple Silicon · DMG', 'macOS Intel · ZIP', 'Windows x64 · 安装版 · 试验性', 'Linux x64 · AppImage · 试验性',
   ]);
 });
 test('manual and authenticated policies preserve the reviewed downloads and companion binding', () => {
