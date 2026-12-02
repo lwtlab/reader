@@ -197,7 +197,8 @@ export async function launchBrowsers(api) {
   const versions = {};
   for (const name of ['chromium', 'firefox', 'webkit', 'chrome']) {
     const browser = await api[name === 'chrome' ? 'chromium' : name].launch({ headless: true, timeout: 15000,
-      ...(name === 'chrome' ? { channel: 'chrome' } : {}), args: ['--disable-updater-scheduler', '--no-sandbox', '--disable-dev-shm-usage'] });
+      ...(name === 'chrome' ? { channel: 'chrome' } : {}),
+      ...(['chromium', 'chrome'].includes(name) ? { args: ['--disable-updater-scheduler', '--no-sandbox', '--disable-dev-shm-usage'] } : {}) });
     try { const version = browser.version(); assert(/^[0-9]+(?:\.[0-9]+){0,4}(?:[a-z][a-z0-9]*)?$/.test(version)); versions[name] = version; }
     finally { await browser.close(); }
   }
