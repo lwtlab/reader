@@ -12,6 +12,10 @@ source-free, tools-only verification. Install that public context with `npm ci -
 do not reuse an installed `node_modules` directory or point it at a private application cache.
 The host contract is Node 24.22.0, Ubuntu 24.04 x64, and the same PostgreSQL 17.7 Bookworm tag.
 Actual image ID and browser versions are recorded, never assumed from the runner image label.
+Installed Playwright dependency manifests, CLI and browser policy may be regular hardlinked
+files from the frozen-lock pnpm store; their reads reject leaf symlinks and changing bytes.
+This allowance is confined to dependency reads. Owned state, cache proofs and private logs
+retain their independent-file constraints.
 
 ## Commands
 
