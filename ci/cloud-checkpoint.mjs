@@ -98,9 +98,19 @@ export async function selectCheckpoints(runId, attempt, requested = 'all', get =
   const jobs = await collection(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs`, 'jobs', get);
   const prefix = kind === 'compiled' ? 'compile-' : 'import-';
   assert.ok(requested === 'all' || targets.some(t => t.id === requested));
+  const runtimeOnly = new Set(kind === 'compiled' ? targets.filter(t => {
+    const selected = jobs.filter(job => job.name === `${prefix}${t.id}`);
+    if (selected.length !== 1) return false;
+    const job = selected[0];
+    const markers = job.steps?.filter(step => step.name === 'Complete runtime-only verification') ?? [];
+    return positive(job.id) && job.run_id === runId && job.run_attempt === run.run_attempt &&
+      job.status === 'completed' && markers.length === 1 &&
+      markers[0].status === 'completed' && markers[0].conclusion === 'success';
+  }).map(t => t.id) : []);
   const matrix = targets.filter(t => (requested === 'all' ? jobs.some(j => j.name === `${prefix}${t.id}`) : t.id === requested))
+    .filter(t => !runtimeOnly.has(t.id))
     .map(t => ({ ...t, checkpoint_run: runId, checkpoint_attempt: run.run_attempt }));
-  // Contracts-only runs have no compile/import jobs and deliberately dispatch no QA.
+  // Contracts-only and explicitly completed runtime-only jobs have no application checkpoint.
   assert.ok(matrix.length || requested === 'all', 'No selected checkpoint platform');
   return matrix;
 }

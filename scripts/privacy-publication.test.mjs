@@ -1,3 +1,4 @@
+import './release/runtime-cache-digests.test.mjs';
 import './release/public-dependency.test.mjs';
 import './release/asar.test.mjs';
 import './release/dmg-cleanup.test.mjs';

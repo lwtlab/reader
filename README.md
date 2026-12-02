@@ -41,6 +41,9 @@ signs applications or changes production feeds.
 failed original runs from successful new qualifications, and metadata from byte evidence.
 [Fixed Go/npm tools](ci/privacy-tools-cache.md) and [cargo-audit](ci/cargo-audit-cache.md)
 reuse only public tool caches with fresh verified installation.
+[Native runtime binary caching](ci/native-runtime-cache.md) separately reuses verified native
+ASR/TTS/media bytes with trusted producer receipts; other kit resources and all application
+acceptance remain fresh. A runtime-only cold/warm diagnostic does not build an application.
 
 The native candidate lane optionally accepts a separate immutable `qa_source_ref` for reviewed
 host-test, owned-volume, Windows portable and renderer QA corrections. Both revision inputs use full lowercase 40-character

@@ -204,15 +204,16 @@ test('hosted verification keeps personal credentials out of test jobs and upload
   assert.doesNotMatch(yaml,/pull_request_target|workflow_run:/);
 });
 
-for(const lane of ['full','example-full','selected-reader'])test(`${lane} initializes the exact public delivery Gitlink before executing the root graph`,()=>{
-  const yaml=readFileSync(new URL('../.github/workflows/reader-private-verify.yml',import.meta.url),'utf8');
+for(const lane of ['full','example-full','selected-reader','build'])test(`${lane} initializes the exact public delivery Gitlink before executing dependent tools`,()=>{
+  const workflow=lane==='build'?'desktop-candidates.yml':'reader-private-verify.yml';
+  const yaml=readFileSync(new URL('../.github/workflows/'+workflow,import.meta.url),'utf8');
   const block=yaml.split(`\n  ${lane}:\n`)[1]?.split(/\n  [a-z][a-z-]*:\n/)[0];
   assert(block,`Missing ${lane} job`);
   const step=block.match(/      - name: Initialize fixed public submodules\n        run: >-\n((?:          [^\n]+\n)+)/);
   assert(step,'Missing fixed submodule preparation');
   const command=step[1].trim().split('\n').map(line=>line.trim()).join(' ');
   assert.doesNotMatch(command,/--recursive|--remote/);
-  assert(block.indexOf(step[0])<block.indexOf('source node scripts/verify.mjs --profile'), 'Dependencies must precede root verification');
+  assert(block.indexOf(step[0])<block.indexOf(lane==='build'?'Verify frozen source inputs':'source node scripts/verify.mjs --profile'), 'Dependencies must precede dependent verification');
   const temp=mkdtempSync(path.join(tmpdir(),'reader-full-gitlinks-'));
   try {
     const emptyConfig=path.join(temp,'empty-git-config');writeFileSync(emptyConfig,'');

@@ -515,6 +515,45 @@ export function isReviewedQwenFingerprint(file, row, reviewed) {
   } catch { return false; }
 }
 
+/** A cache checksum is public only when the same canonical metadata proves its derivation. */
+export function isRuntimeCacheChecksum(file, row) {
+  try {
+    if (row.RuleID !== "generic-api-key" || !/^[a-f0-9]{64}$/.test(row.Secret) ||
+        !Number.isSafeInteger(row.StartLine) || row.StartLine < 1 || row.EndLine !== row.StartLine) return false;
+    const stat = lstatSync(file);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 2 * 1024 ** 2) return false;
+    const text = readFileSync(file, "utf8"), data = JSON.parse(text), name = path.basename(file);
+    if (!isRecord(data) || text !== JSON.stringify(data, null, 2) + "\n") return false;
+    let identity;
+    if (data.schemaVersion === 1 && data.kind === "reader-engine-cache" && name === `${data.key}.json`) identity = data;
+    else if (data.schemaVersion === 1 && data.kind === "reader-native-runtime-kit" && name === "native-runtime.json") identity = data;
+    else if (data.schemaVersion === 1 && data.kind === "reader-native-runtime-cache" && name === "native-runtime-cache.json") {
+      identity = data.identity;
+      if (!isRecord(identity) || !isRecord(data.archive) || !isRecord(data.producer) ||
+          data.archive.key !== identity.key || data.archive.inputKey !== identity.inputKey ||
+          data.archive.toolchain !== identity.toolchain || data.producer.key !== identity.key) return false;
+    } else if (data.schemaVersion === 1 && data.kind === "reader-native-runtime-cache-receipt" && name === "native-runtime-receipt.json") identity = data;
+    else return false;
+    if (!isRecord(identity) || !/^[a-f0-9]{64}$/.test(identity.inputKey) || !/^[a-f0-9]{64}$/.test(identity.toolchain)) return false;
+    const computed = createHash("sha256").update(JSON.stringify({ schemaVersion: 1, inputKey: identity.inputKey, toolchain: identity.toolchain })).digest("hex");
+    if (identity.key !== computed) return false;
+    const canonical = value => JSON.stringify(value, (_key, entry) => isRecord(entry)
+      ? Object.fromEntries(Object.keys(entry).sort().map(key => [key, entry[key]])) : entry);
+    const input = identity.inputIdentity ?? (isRecord(identity.inputs) && isRecord(identity.compiler) ? {
+      inputs: identity.inputs, upstream: identity.upstream, platform: identity.compiler.platform,
+      arch: identity.compiler.arch, backend: identity.compiler.backend,
+    } : null);
+    if (!isRecord(input) || Object.keys(input).sort().join(",") !== "arch,backend,inputs,platform,upstream" ||
+        !isRecord(input.inputs) || !Object.keys(input.inputs).length || !Object.values(input.inputs).every(value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value)) ||
+        !/^[a-f0-9]{40}$/.test(input.upstream) || !["darwin", "win32", "linux"].includes(input.platform) ||
+        !["x64", "arm64"].includes(input.arch) || !["metal", "cpu"].includes(input.backend) ||
+        createHash("sha256").update(canonical(input)).digest("hex") !== identity.inputKey) return false;
+    const field = row.Secret === computed ? "key" : row.Secret === identity.inputKey ? "inputKey" : null;
+    const line = text.split("\n")[row.StartLine - 1];
+    return field !== null && typeof line === "string" && new RegExp(`^\\s+"${field}": "[a-f0-9]{64}",?$`).test(line) && line.includes(`"${row.Secret}"`);
+  } catch { return false; }
+}
+
 export async function scanReleasePrivacy(input, { projectDir = path.join(repository, "apps/reader"), gitleaks = "gitleaks", sevenZip = process.platform === "win32" ? "7z" : "7zz", plainFile = false, profile = "generic", onAsarUnclassifiedMatch } = {}) {
   if (!["generic", "desktop"].includes(profile)) throw new Error("Unknown privacy audit profile");
   input = path.resolve(input);
@@ -795,6 +834,10 @@ export async function scanReleasePrivacy(input, { projectDir = path.join(reposit
           continue;
         }
         if (row.RuleID === "generic-api-key" || row.RuleID === "next-manifest-key") {
+          if (profile === "desktop") {
+            const file = path.isAbsolute(row.File) ? row.File : path.resolve(dir, row.File);
+            if (isRuntimeCacheChecksum(file, row)) { accept({ rule: "runtime-cache-derived-sha256", file: label }); continue; }
+          }
           const secretHash = createHash("sha256").update(row.Secret).digest("hex");
           const reviewed = publicData.matches.find(p => {
             const location = p.format === "qwen-gpu-fingerprint-json-field" ? label.replaceAll("\\", "/") : label;

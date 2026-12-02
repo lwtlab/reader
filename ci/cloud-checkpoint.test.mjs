@@ -135,6 +135,41 @@ test('selector preserves failed target rows for explicit failure and dispatches 
   await assert.rejects(selectCheckpoints(RUN, ATTEMPT, 'unknown', f.get));
 });
 
+test('runtime-only successful marker excludes only its trusted compile job and permits an empty all matrix', async t => {
+  const f = await fixture(t);
+  f.jobs[0].steps = [{ name: 'Complete runtime-only verification', number: 1, status: 'completed', conclusion: 'success' }];
+  assert.deepEqual(await selectCheckpoints(RUN, ATTEMPT, 'all', f.get), []);
+  await assert.rejects(selectCheckpoints(RUN, ATTEMPT, f.target, f.get), /No selected checkpoint platform/);
+  f.jobs.push({ ...structuredClone(f.jobs[0]), id: 902, name: 'compile-win32-x64', conclusion: 'failure', steps: [] });
+  assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', f.get)).map(row => row.id), ['win32-x64']);
+  assert.deepEqual(f.downloads, []);
+});
+
+test('runtime-only failed, skipped, duplicate, foreign or inexact markers never exempt a checkpoint row', async t => {
+  const f = await fixture(t), original = structuredClone(f.jobs[0]);
+  const marker = { name: 'Complete runtime-only verification', number: 1, status: 'completed', conclusion: 'success' };
+  for (const mutate of [
+    job => { job.steps[0].conclusion = 'failure'; },
+    job => { job.steps[0].conclusion = 'skipped'; },
+    job => { job.steps[0].status = 'in_progress'; },
+    job => { job.steps.push({ ...job.steps[0], number: 2 }); },
+    job => { job.steps[0].name += ' extra'; },
+    job => { job.run_id++; }, job => { job.run_attempt++; },
+    job => { job.id = 0; }, job => { job.status = 'in_progress'; },
+  ]) {
+    const job = { ...structuredClone(original), steps: [structuredClone(marker)] }; mutate(job);
+    f.jobs.splice(0, f.jobs.length, job);
+    assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', f.get)).map(row => row.id), [f.target]);
+  }
+  f.jobs.splice(0, f.jobs.length, { ...structuredClone(original), steps: [marker] }, structuredClone(original));
+  assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', f.get)).map(row => row.id), [f.target]);
+  f.run.head_repository.full_name = 'foreign/repo';
+  await assert.rejects(selectCheckpoints(RUN, ATTEMPT, 'all', f.get));
+  const imported = await fixture(t, { imported: true });
+  imported.jobs[0].steps.push(marker);
+  assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', imported.get)).map(row => row.id), [imported.target]);
+});
+
 async function qualificationFixture(t, options = {}) {
   const f = await fixture(t, options), state = await f.prepare();
   const expected = { binding: f.binding, receiptSha256: f.retained.receiptSha256 };
