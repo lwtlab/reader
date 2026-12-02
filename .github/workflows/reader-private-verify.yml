@@ -182,7 +182,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: reader-full-preparation-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/reader-full-preparation-results/*.json
+          path: |
+            ${{ runner.temp }}/reader-full-preparation-results/system.json
+            ${{ runner.temp }}/reader-full-preparation-results/browsers.json
           if-no-files-found: ignore
           retention-days: 7
       - name: Upload informational progress only
