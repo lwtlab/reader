@@ -781,7 +781,7 @@ for (const [lineEnding, newline] of [['LF', '\n'], ['CRLF', '\r\n']]) {
     assert.ok(qaWorkflow.includes('/desktop-*.json'));
     assert.match(workflow, /READER_BUILD_SHA: \$\{\{ inputs.source_ref \}\}/);
     assert.ok(workflow.indexOf('Test reviewed owned-volume cleanup contracts') < workflow.indexOf('Build unsigned candidates without publishing'));
-    assert.match(workflow, /Test reviewed owned-volume cleanup contracts\r?\n\s+if: inputs\.qa_source_ref != ''[\s\S]*?run-volume-contracts/);
+    assert.match(workflow, /Test reviewed owned-volume cleanup contracts\r?\n\s+if: \$\{\{ !inputs\.runtime_only && \(inputs\.qa_source_ref != ''\) \}\}[\s\S]*?run-volume-contracts/);
     const replay = readFileSync(new URL('./recheck-candidate.mjs', import.meta.url), 'utf8');
     assert.ok(replay.includes("'run-volume-qa'"));
     for (const entry of volumeQaEntries) assert.ok(replay.includes(entry));

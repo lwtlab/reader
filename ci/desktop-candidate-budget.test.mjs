@@ -4,7 +4,8 @@ import test from 'node:test';
 
 const workflow = readFileSync(new URL('../.github/workflows/desktop-candidates.yml', import.meta.url), 'utf8').replace(/\r\n/gu, '\n');
 const jobScalar = workflow.match(/^  build:\n[\s\S]*?^    timeout-minutes: (.+)$/m)?.[1];
-const buildScalar = workflow.match(/- name: Build unsigned candidates without publishing\n\s+timeout-minutes: (.+)/)?.[1];
+const buildStep = workflow.split('- name: Build unsigned candidates without publishing\n')[1]?.split(/\n      - /)[0];
+const buildScalar = buildStep?.match(/(?:^|\n)        timeout-minutes: (.+)/)?.[1];
 function selectedBudget(scalar, target) {
   if (/^\d+$/.test(scalar ?? '')) return Number(scalar);
   const selected = scalar?.match(/^\$\{\{ matrix\.id == 'darwin-x64' && (\d+) \|\| (?:matrix\.id == 'win32-x64' && (\d+) \|\| )?(\d+) \}\}$/);
@@ -61,5 +62,6 @@ test('cloud QA retains individual native limits and mandatory final audit/upload
   assert.ok(audit > 0 && upload > audit);
   assert.doesNotMatch(workflow, /node scripts\/smoke-desktop|Upload privacy-checked candidate artifacts only/);
   assert.match(workflow, /READER_VERIFY_UPGRADE: \$\{\{ inputs.verify_upgrade \}\}/);
-  assert.match(workflow, /Install fixed Rust dependency scanner\n\s+timeout-minutes: 20/);
+  const scanner = workflow.split('- name: Install fixed Rust dependency scanner\n')[1]?.split(/\n      - /)[0];
+  assert.match(scanner, /(?:^|\n)        timeout-minutes: 20(?:\n|$)/);
 });

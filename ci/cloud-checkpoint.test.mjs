@@ -135,6 +135,40 @@ test('selector preserves failed target rows for explicit failure and dispatches 
   await assert.rejects(selectCheckpoints(RUN, ATTEMPT, 'unknown', f.get));
 });
 
+test('trusted runtime-only runs never dispatch application QA, including failed or cancelled experiments', async t => {
+  const f = await fixture(t);
+  for (const conclusion of ['success', 'failure', 'cancelled']) {
+    f.run.conclusion = conclusion;
+    f.run.display_title = 'Desktop linux-x64 native runtime';
+    f.jobs[0].conclusion = conclusion;
+    f.jobs[0].steps = [{ name: 'Complete runtime-only verification', number: 1, status: 'completed', conclusion: conclusion === 'success' ? 'success' : 'skipped' }];
+    assert.deepEqual(await selectCheckpoints(RUN, ATTEMPT, 'all', f.get), []);
+    await assert.rejects(selectCheckpoints(RUN, ATTEMPT, f.target, f.get), /No selected checkpoint platform/);
+  }
+  f.run.display_title = 'Desktop all native runtime';
+  f.jobs.push({ ...structuredClone(f.jobs[0]), id: 902, name: 'compile-win32-x64' });
+  assert.deepEqual(await selectCheckpoints(RUN, ATTEMPT, 'all', f.get), []);
+  f.jobs.length = 0;
+  assert.deepEqual(await selectCheckpoints(RUN, ATTEMPT, 'all', f.get), []);
+  assert.deepEqual(f.downloads, []);
+});
+
+test('runtime-only exclusion requires an exact trusted compiled-run title and consistent target', async t => {
+  const f = await fixture(t);
+  for (const title of [undefined, 'Desktop linux-x64 candidates', 'Desktop linux-x64 native runtime extra', 'Desktop attacker native runtime']) {
+    f.run.display_title = title;
+    assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', f.get)).map(row => row.id), [f.target]);
+  }
+  f.run.display_title = 'Desktop win32-x64 native runtime';
+  await assert.rejects(selectCheckpoints(RUN, ATTEMPT, 'all', f.get), /Runtime-only target disagrees/);
+  f.run.display_title = 'Desktop linux-x64 native runtime';
+  f.run.head_repository.full_name = 'foreign/repo';
+  await assert.rejects(selectCheckpoints(RUN, ATTEMPT, 'all', f.get));
+  const imported = await fixture(t, { imported: true });
+  imported.run.display_title = 'Desktop linux-x64 native runtime';
+  assert.deepEqual((await selectCheckpoints(RUN, ATTEMPT, 'all', imported.get)).map(row => row.id), [imported.target]);
+});
+
 async function qualificationFixture(t, options = {}) {
   const f = await fixture(t, options), state = await f.prepare();
   const expected = { binding: f.binding, receiptSha256: f.retained.receiptSha256 };

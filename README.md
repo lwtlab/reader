@@ -41,6 +41,9 @@ signs applications or changes production feeds.
 failed original runs from successful new qualifications, and metadata from byte evidence.
 [Fixed Go/npm tools](ci/privacy-tools-cache.md) and [cargo-audit](ci/cargo-audit-cache.md)
 reuse only public tool caches with fresh verified installation.
+[Native runtime binary caching](ci/native-runtime-cache.md) separately reuses verified native
+ASR/TTS/media bytes with trusted producer receipts; other kit resources and all application
+acceptance remain fresh. A runtime-only cold/warm diagnostic does not build an application.
 
 The native candidate lane optionally accepts a separate immutable `qa_source_ref` for reviewed
 host-test, owned-volume, Windows portable and renderer QA corrections. Both revision inputs use full lowercase 40-character
@@ -196,6 +199,9 @@ it does not rewrite the pinned Git objects or relax the clean-source check. The 
 overlay preparation now runs before media compilation so checkout drift fails early.
 
 ## Bounded release uploads
+
+For interrupted publication, use the persistent `--state-dir` and the [release recovery guide](ci/release-recovery.md).
+The shared client uses complete asset enumeration and fixed release IDs; explicit cleanup is limited to journal-owned failed starters.
 
 Version publication and stable promotion accept `--upload-concurrency 1..4`
 (default 2). Scans and private staging finish before uploads; feed/channel updates

@@ -46,7 +46,7 @@ test('a version-only package digest change fails in the preflight placed before 
   assert.equal(result.stdout, '');
   assert.ok(!result.stderr.includes('synthetic-reader') && !result.stderr.includes(f.root) && !result.stderr.includes(f.sourceName));
   const workflow = readFileSync(new URL('../.github/workflows/desktop-candidates.yml', import.meta.url), 'utf8');
-  const initialize = workflow.indexOf('- name: Initialize public Rust submodules');
+  const initialize = workflow.indexOf('- name: Initialize fixed public submodules');
   const check = workflow.indexOf('- name: Verify frozen source inputs and original notice bytes before native tools');
   const toolchain = workflow.indexOf('- uses: dtolnay/rust-toolchain@stable');
   const audit = workflow.indexOf('- name: Install fixed Rust dependency scanner');

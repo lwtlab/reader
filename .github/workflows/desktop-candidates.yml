@@ -1,5 +1,5 @@
 name: Desktop candidate compilation
-run-name: Desktop ${{ inputs.contracts_only && format('{0} contracts', inputs.target) || format('{0} candidates', inputs.target || 'all') }}
+run-name: Desktop ${{ inputs.runtime_only && format('{0} native runtime', inputs.target) || inputs.contracts_only && format('{0} contracts', inputs.target) || format('{0} candidates', inputs.target || 'all') }}
 
 on:
   workflow_dispatch:
@@ -43,6 +43,18 @@ on:
         description: Include the locked local speech and media engines in the core profile (new sources only)
         required: true
         default: true
+        type: boolean
+
+      reuse_native_runtime:
+        description: Reuse verified native runtime bytes when their exact inputs and trusted producer match
+        required: true
+        default: true
+        type: boolean
+
+      runtime_only:
+        description: Prepare and verify native runtime cache only; no application candidate or release acceptance
+        required: true
+        default: false
         type: boolean
 
       contracts_only:
@@ -106,6 +118,10 @@ jobs:
           SOURCE_REF: ${{ inputs.source_ref }}
           QA_SOURCE_REF: ${{ inputs.qa_source_ref }}
         run: |
+          if [[ "${{ inputs.runtime_only }}" == "true" && "${{ inputs.include_runtime }}" != "true" ]]; then
+            echo 'Runtime-only validation requires include_runtime.'
+            exit 1
+          fi
           if [[ ! "$SOURCE_REF" =~ ^[0-9a-f]{40}$ ]]; then
             echo 'A full lowercase 40-character commit SHA is required.'
             exit 1
@@ -128,7 +144,7 @@ jobs:
         run: node --test scripts/privacy-publication.test.mjs
 
       - name: Verify approved upgrade baseline
-        if: inputs.verify_upgrade
+        if: inputs.verify_upgrade && !inputs.runtime_only
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BUILD_TARGET: ${{ matrix.id }}
@@ -150,12 +166,13 @@ jobs:
           persist-credentials: false
           submodules: false
 
-      - name: Initialize public Rust submodules
+      - name: Initialize fixed public submodules
         run: >-
           node ci/private-step.mjs submodules source git
           -c submodule.aspeak.url=https://github.com/XUJiahua/aspeak.git
           -c submodule.srtparse.url=https://github.com/XUJiahua/srtparse.git
-          submodule update --init aspeak srtparse
+          -c submodule.public/reader.url=https://github.com/lwtlab/reader.git
+          submodule update --init aspeak srtparse public/reader
 
       - name: Checkout optional immutable host-test source read-only
         if: inputs.qa_source_ref != ''
@@ -229,6 +246,7 @@ jobs:
         run: brew install nasm pkgconf
 
       - uses: msys2/setup-msys2@v2
+        id: reader-media-msys
         if: inputs.include_runtime && runner.os == 'Windows'
         with:
           msystem: UCRT64
@@ -267,13 +285,59 @@ jobs:
           --source third_party/llama.cpp-upstream/tools/mtmd
           --output "$RUNNER_TEMP/reader-asr-overlay-preflight"
 
+      - name: Compute native runtime cache identity
+        id: native-cache-key
+        if: inputs.include_runtime && inputs.reuse_native_runtime
+        env:
+          BUILD_TARGET: ${{ matrix.id }}
+          READER_MEDIA_TOOLCHAIN: ${{ steps.reader-media-msys.outputs.msys2-location && format('{0}/ucrt64', steps.reader-media-msys.outputs.msys2-location) || '' }}
+        run: |
+          if [[ ! -f source/apps/reader/scripts/desktop-native-runtime-cache.mjs ]]; then
+            echo 'supported=false' >> "$GITHUB_OUTPUT"
+            echo 'This source predates native runtime caching; ordinary compilation remains enabled.'
+            exit 0
+          fi
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            export CMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ci/windows-native-release.cmake"
+          fi
+          node ci/private-step.mjs native-cache-identity source node apps/reader/scripts/desktop-native-runtime-cache.mjs identity --output "$RUNNER_TEMP/reader-native-identity.json"
+          node ci/desktop-native-runtime-cache.mjs key --identity "$RUNNER_TEMP/reader-native-identity.json" --target "$BUILD_TARGET"
+
+      - name: Restore exact native runtime cache
+        id: native-cache-restore
+        if: steps.native-cache-key.outputs.supported == 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/reader-native-cache
+          key: reader-native-runtime-v1-${{ matrix.id }}-${{ steps.native-cache-key.outputs.generation }}-${{ steps.native-cache-key.outputs.key }}
+
+      - name: Verify trusted native runtime producer
+        id: native-cache-trust
+        if: steps.native-cache-key.outputs.supported == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BUILD_TARGET: ${{ matrix.id }}
+        run: >-
+          node ci/desktop-native-runtime-cache.mjs trust
+          --identity "$RUNNER_TEMP/reader-native-identity.json"
+          --cache "$RUNNER_TEMP/reader-native-cache"
+          --output "$RUNNER_TEMP/reader-native-trust.json"
+
+      - name: Import verified native runtime
+        id: native-cache-import
+        if: steps.native-cache-trust.outputs.status == 'TRUSTED'
+        run: |
+          node ci/private-step.mjs native-cache-import source node apps/reader/scripts/desktop-native-runtime-cache.mjs restore --identity "$RUNNER_TEMP/reader-native-identity.json" --cache "$RUNNER_TEMP/reader-native-cache" --output "$RUNNER_TEMP/reader-native-import" --trusted-main-writer "$RUNNER_TEMP/reader-native-trust.json" --result "$RUNNER_TEMP/reader-native-restore-result.json"
+          node ci/desktop-native-runtime-cache.mjs result --file "$RUNNER_TEMP/reader-native-restore-result.json" --expected-key "${{ steps.native-cache-key.outputs.key }}"
+
       - name: Build Reader media tools on Unix
-        if: inputs.include_runtime && runner.os != 'Windows'
+        if: inputs.include_runtime && runner.os != 'Windows' && steps.native-cache-import.outputs.hit != 'true'
         timeout-minutes: 25
         run: node ci/private-step.mjs media-build source bash apps/hear/apps/desktop/scripts/build-ffmpeg-lgpl.sh --reader-media
 
       - name: Build Reader media tools on Windows
-        if: inputs.include_runtime && runner.os == 'Windows'
+        if: inputs.include_runtime && runner.os == 'Windows' && steps.native-cache-import.outputs.hit != 'true'
         shell: msys2 {0}
         timeout-minutes: 25
         run: node ci/private-step.mjs media-build source "$(cygpath -w /usr/bin/bash)" apps/hear/apps/desktop/scripts/build-ffmpeg-lgpl.sh --reader-media
@@ -283,14 +347,87 @@ jobs:
         timeout-minutes: 35
         env:
           READER_DESKTOP_SPEECH_SOURCE: ${{ github.workspace }}/source/.desktop-runtime/kit
+          NATIVE_CACHE_HIT: ${{ steps.native-cache-import.outputs.hit }}
         run: |
+          native_args=()
+          if [[ "$NATIVE_CACHE_HIT" == "true" ]]; then
+            native_args+=(--native-runtime "$RUNNER_TEMP/reader-native-import" --native-identity "$RUNNER_TEMP/reader-native-identity.json")
+          fi
           if [[ "$RUNNER_OS" == "Windows" ]]; then
             export CMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/ci/windows-native-release.cmake"
           fi
-          node ci/private-step.mjs speech-runtime source/apps/reader node scripts/prepare-desktop-runtime.mjs --output "$READER_DESKTOP_SPEECH_SOURCE" --jobs 3
+          node ci/private-step.mjs speech-runtime source/apps/reader node scripts/prepare-desktop-runtime.mjs --output "$READER_DESKTOP_SPEECH_SOURCE" --jobs 3 "${native_args[@]}"
+
+      - name: Bind trusted native runtime producer
+        id: native-cache-producer
+        if: steps.native-cache-key.outputs.supported == 'true' && steps.native-cache-import.outputs.hit != 'true' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+          BUILD_TARGET: ${{ matrix.id }}
+        run: >-
+          node ci/desktop-native-runtime-cache.mjs producer
+          --identity "$RUNNER_TEMP/reader-native-identity.json"
+          --target "$BUILD_TARGET"
+          --output "$RUNNER_TEMP/reader-native-producer.json"
+
+      - name: Export native runtime bytes
+        id: native-cache-export
+        if: steps.native-cache-producer.outcome == 'success'
+        run: >-
+          node ci/private-step.mjs native-cache-export source node apps/reader/scripts/desktop-native-runtime-cache.mjs export
+          --identity "$RUNNER_TEMP/reader-native-identity.json"
+          --kit "$GITHUB_WORKSPACE/source/.desktop-runtime/kit"
+          --output "$RUNNER_TEMP/reader-native-cache"
+          --producer "$RUNNER_TEMP/reader-native-producer.json"
+          --result "$RUNNER_TEMP/reader-native-export-result.json"
+
+      - name: Audit exported native runtime bytes
+        id: native-cache-audit
+        if: steps.native-cache-export.outcome == 'success'
+        run: >-
+          node ci/private-step.mjs native-cache-audit source node ../ci/desktop-native-runtime-cache.mjs audit
+          --cache "$RUNNER_TEMP/reader-native-cache"
+          --decoded "$RUNNER_TEMP/reader-native-cache.native"
+          --output "$RUNNER_TEMP/reader-native-cache-audits"
+          --project-dir "$GITHUB_WORKSPACE/source/apps/reader"
+
+      - name: Produce native runtime cache receipt
+        id: native-cache-receipt
+        if: steps.native-cache-audit.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BUILD_TARGET: ${{ matrix.id }}
+        run: >-
+          node ci/desktop-native-runtime-cache.mjs receipt
+          --identity "$RUNNER_TEMP/reader-native-identity.json"
+          --cache "$RUNNER_TEMP/reader-native-cache"
+          --audit-dir "$RUNNER_TEMP/reader-native-cache-audits"
+          --output "$RUNNER_TEMP/reader-native-receipt"
+
+      - name: Upload native runtime cache receipt
+        id: native-cache-receipt-upload
+        if: steps.native-cache-receipt.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-native-runtime-receipt-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/reader-native-receipt/native-runtime-receipt.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Save verified native runtime cache
+        if: steps.native-cache-receipt-upload.outcome == 'success' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/reader-native-cache
+          key: reader-native-runtime-v1-${{ matrix.id }}-${{ steps.native-cache-key.outputs.generation }}-${{ steps.native-cache-key.outputs.key }}
+
+      - name: Complete runtime-only verification
+        if: inputs.runtime_only
+        run: echo 'Runtime preparation completed; no application candidate or qualification was produced.'
 
       - name: Link reviewed host tests to the application dependencies without reinstalling
-        if: inputs.qa_source_ref != ''
+        if: ${{ !inputs.runtime_only && (inputs.qa_source_ref != '') }}
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
           QA_SOURCE_REF: ${{ inputs.qa_source_ref }}
@@ -300,6 +437,7 @@ jobs:
           --qa-source "$GITHUB_WORKSPACE/qa-source" --qa-ref "$QA_SOURCE_REF"
 
       - name: Test desktop build contracts
+        if: ${{ !inputs.runtime_only }}
         run: >-
           node ci/private-step.mjs contracts source/apps/reader node --test
           scripts/desktop-packaging.test.mjs scripts/native-build-privacy.test.mjs scripts/windows-native-paths.test.mjs scripts/windows-rust-privacy.test.mjs scripts/pdfium-build.test.mjs scripts/appimage-runtime.test.mjs scripts/desktop-artifacts.test.mjs
@@ -311,7 +449,7 @@ jobs:
           scripts/desktop-upgrade-pair.test.mjs scripts/desktop-network-canary.test.mjs
 
       - name: Test reviewed owned-volume cleanup contracts
-        if: inputs.qa_source_ref != ''
+        if: ${{ !inputs.runtime_only && (inputs.qa_source_ref != '') }}
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
           QA_SOURCE_REF: ${{ inputs.qa_source_ref }}
@@ -321,6 +459,7 @@ jobs:
           --qa-source "$GITHUB_WORKSPACE/qa-source" --qa-ref "$QA_SOURCE_REF"
 
       - name: Test desktop lifecycle and browser assets
+        if: ${{ !inputs.runtime_only }}
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
           QA_SOURCE_REF: ${{ inputs.qa_source_ref }}
@@ -342,6 +481,7 @@ jobs:
             app/api/articles/[slug]/route.test.ts app/api/articles/[slug]/parts/[partId]/route.test.ts
 
       - name: Confirm host tests left both tracked source trees unchanged
+        if: ${{ !inputs.runtime_only }}
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
           QA_SOURCE_REF: ${{ inputs.qa_source_ref }}
@@ -351,29 +491,29 @@ jobs:
           node ci/private-step.mjs qa-clean source node ../ci/verify-qa-source.mjs check-clean --source "$GITHUB_WORKSPACE/source" --source-ref "$SOURCE_REF" "${qa_args[@]}"
 
       - name: Validate native NSIS user path handling
-        if: runner.os == 'Windows'
+        if: ${{ !inputs.runtime_only && (runner.os == 'Windows') }}
         timeout-minutes: 3
         run: node ci/private-step.mjs nsis-path source/apps/reader node scripts/verify-nsis-user-path.mjs
 
       - name: Record native Windows storage token
-        if: runner.os == 'Windows'
+        if: ${{ !inputs.runtime_only && (runner.os == 'Windows') }}
         shell: pwsh
         run: node ci/private-step.mjs storage-token source/apps/reader whoami /priv
 
       - name: Check native file read denial controls
-        if: runner.os != 'Windows'
+        if: ${{ !inputs.runtime_only && (runner.os != 'Windows') }}
         shell: bash
         run: node ci/private-step.mjs read-controls source/apps/reader node scripts/verify-desktop-read-access.mjs
 
       - name: Check native file read denial controls on Windows
-        if: runner.os == 'Windows'
+        if: ${{ !inputs.runtime_only && (runner.os == 'Windows') }}
         shell: pwsh
         run: |
           $env:PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
           node ci/private-step.mjs read-controls source/apps/reader node scripts/verify-desktop-read-access.mjs
 
       - name: Validate native storage volume controls
-        if: runner.os != 'Windows'
+        if: ${{ !inputs.runtime_only && (runner.os != 'Windows') }}
         shell: bash
         timeout-minutes: 3
         env:
@@ -381,7 +521,7 @@ jobs:
         run: node ci/private-step.mjs storage-controls source/apps/reader node scripts/verify-desktop-storage-volume.mjs
 
       - name: Validate native storage volume controls on Windows
-        if: runner.os == 'Windows'
+        if: ${{ !inputs.runtime_only && (runner.os == 'Windows') }}
         shell: pwsh
         timeout-minutes: 3
         env:
@@ -391,15 +531,17 @@ jobs:
           node ci/private-step.mjs storage-controls source/apps/reader node scripts/verify-desktop-storage-volume.mjs
 
       - name: Test native Windows installer archive privacy
-        if: runner.os == 'Windows'
+        if: ${{ !inputs.runtime_only && (runner.os == 'Windows') }}
         timeout-minutes: 2
         run: node ci/private-step.mjs installer-privacy source/apps/reader node scripts/windows-installer-privacy.mjs ../../../ci/privacy-candidates.mjs
 
       - name: Install fixed Rust dependency scanner
+        if: ${{ !inputs.runtime_only }}
         timeout-minutes: 20
         uses: ./.github/actions/cargo-audit-tools
 
       - name: Build unsigned candidates without publishing
+        if: ${{ !inputs.runtime_only }}
         timeout-minutes: ${{ matrix.id == 'darwin-x64' && 60 || matrix.id == 'win32-x64' && 60 || 40 }}
         id: compile
         env:
@@ -417,6 +559,7 @@ jobs:
           node ci/private-step.mjs build source/apps/reader pnpm dist --profile=core --unsigned --${{ matrix.arch }} --publish never "${update_args[@]}"
 
       - name: Prepare checksums
+        if: ${{ !inputs.runtime_only }}
         run: |
           node ci/private-step.mjs checksums source/apps/reader node scripts/desktop-artifacts.mjs ${{ matrix.platform }} ${{ matrix.arch }} core
           node ci/private-step.mjs verify source/apps/reader node scripts/desktop-artifacts.mjs ${{ matrix.platform }} ${{ matrix.arch }} core --verify
@@ -424,6 +567,7 @@ jobs:
       # Persist before native QA: a later failure/timeout must not force recompilation.
       # This is encrypted engineering material, never a qualified/publication candidate.
       - name: Encrypt unqualified build checkpoint
+        if: ${{ !inputs.runtime_only }}
         id: checkpoint
         timeout-minutes: 10
         env:
@@ -441,7 +585,7 @@ jobs:
 
       - name: Upload encrypted unqualified build checkpoint
         id: checkpoint-upload
-        if: steps.checkpoint.outcome == 'success'
+        if: ${{ !inputs.runtime_only && (steps.checkpoint.outcome == 'success') }}
         uses: actions/upload-artifact@v4
         with:
           name: reader-${{ matrix.id }}-unqualified-checkpoint-${{ github.run_attempt }}

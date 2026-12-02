@@ -98,6 +98,14 @@ export async function selectCheckpoints(runId, attempt, requested = 'all', get =
   const jobs = await collection(`actions/runs/${runId}/attempts/${run.run_attempt}/jobs`, 'jobs', get);
   const prefix = kind === 'compiled' ? 'compile-' : 'import-';
   assert.ok(requested === 'all' || targets.some(t => t.id === requested));
+  // The trusted workflow binds this exact title to runtime_only before any build step.
+  // Failed/cancelled experiments also have no app checkpoint; a success marker cannot identify them.
+  const runtimeOnly = kind === 'compiled' && /^Desktop (all|darwin-arm64|darwin-x64|linux-x64|win32-x64) native runtime$/.exec(run.display_title ?? '');
+  if (runtimeOnly) {
+    assert.ok(runtimeOnly[1] === 'all' || jobs.filter(job => job.name.startsWith(prefix)).every(job => job.name === prefix + runtimeOnly[1]), 'Runtime-only target disagrees with compile jobs');
+    assert.equal(requested, 'all', 'No selected checkpoint platform');
+    return [];
+  }
   const matrix = targets.filter(t => (requested === 'all' ? jobs.some(j => j.name === `${prefix}${t.id}`) : t.id === requested))
     .map(t => ({ ...t, checkpoint_run: runId, checkpoint_attempt: run.run_attempt }));
   // Contracts-only runs have no compile/import jobs and deliberately dispatch no QA.
