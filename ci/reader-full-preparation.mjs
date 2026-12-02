@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { constants as osConstants } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -78,7 +79,20 @@ export function runPublicTool(program, args, options = {}) {
   const value = spawnSync(program, args, { env: options.env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30 * 60_000, maxBuffer: 32 * 1024 * 1024 });
   if (value.stdout) process.stdout.write(value.stdout);
   if (value.stderr) process.stderr.write(value.stderr);
-  return { status: value.status ?? 1, signal: value.signal ?? null, stdout: value.stdout ?? '', stderr: value.stderr ?? '', errored: !!value.error };
+  return { status: value.status, signal: value.signal ?? null, stdout: value.stdout ?? '', stderr: value.stderr ?? '', errored: !!value.error, error: value.error };
+}
+const SIGNALS = new Set(Object.keys(osConstants.signals));
+function verifyToolResult(result, row, accepted) {
+  const validStatus = result.status === null || Number.isSafeInteger(result.status);
+  const validSignal = result.signal === null || SIGNALS.has(result.signal);
+  if (validStatus) row.exitCode = result.status;
+  if (validSignal) row.signal = result.signal;
+  if (!validStatus || !validSignal || result.error || result.errored || result.signal || !accepted.includes(result.status)) {
+    const error = new Error('Public preparation subprocess failed', { cause: result.error });
+    Object.assign(error, { status: result.status, signal: result.signal, stdout: result.stdout, stderr: result.stderr });
+    throw error;
+  }
+  return result;
 }
 function recorder(mode, { env = process.env, host = currentHost(), run = runPublicTool, now = () => performance.now() } = {}) {
   guard('HOST', () => validateHost(host));
@@ -94,8 +108,7 @@ function recorder(mode, { env = process.env, host = currentHost(), run = runPubl
   };
   const invoke = async (name, code, program, args, { accepted = [0] } = {}) => stage(name, code, async row => {
     const result = await run(program, args, { env: toolEnvironment(env) });
-    assert(Number.isSafeInteger(result.status)); row.exitCode = result.status;
-    assert(!result.errored && !result.signal && accepted.includes(result.status)); return result;
+    return verifyToolResult(result, row, accepted);
   });
   const finish = () => { assert.equal(receipt.policySha256, policy()); receipt.status = 'PASS'; receipt.durationMs = Math.round(Math.max(0, now() - started)); return receipt; };
   const fail = error => { const code = error instanceof PreparationError ? error.code : 'CONTRACT'; receipt.status = 'FAIL'; receipt.failureCode = code; receipt.durationMs = Math.round(Math.max(0, now() - started)); const failure = new PreparationError(code, receipt, error); retainPrivateFailure(failure, env, mode); throw failure; };
@@ -224,7 +237,7 @@ async function captureBrowserPlan(c, pw, state) {
     result = await c.run(process.execPath, [pw.cli, 'install-deps', '--dry-run', 'chromium', 'firefox', 'webkit', 'chrome'], {
       env: { ...toolEnvironment(c.env), PATH: bin + path.delimiter + c.env.PATH,
         READER_BROWSER_APT_PLAN_STATE: state, READER_BROWSER_APT_PLAN_NONCE: nonce } });
-    assert([0, 1].includes(result.status) && !result.errored && !result.signal); row.exitCode = result.status;
+    verifyToolResult(result, row, [0, 1]);
   });
   return guard('BROWSER_PLAN', () => {
     const capture = json(path.join(state, 'apt-capture.json'));

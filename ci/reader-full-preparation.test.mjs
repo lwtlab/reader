@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { aptRequestProfileKey } from './apt-tools-cache.mjs';
-import { diagnosePreparation, launchBrowsers, parseDependencyProbe, planBrowserDependencies, PREPARATION_TOOLS, prepareBrowsers, prepareDocker, prepareSystem, resolvePlaywright, runBrowserAptShim, SYSTEM_PACKAGES } from './reader-full-preparation.mjs';
+import { diagnosePreparation, launchBrowsers, parseDependencyProbe, planBrowserDependencies, PREPARATION_TOOLS, prepareBrowsers, prepareDocker, prepareSystem, resolvePlaywright, runBrowserAptShim, runPublicTool, SYSTEM_PACKAGES } from './reader-full-preparation.mjs';
 
 const host = { platform: 'linux', arch: 'x64', node: '24.22.0', os: 'ubuntu', version: '24.04' };
 const key = 'reader-public-apt-v1-amd64-' + 'a'.repeat(64), hash = 'b'.repeat(64);
@@ -278,4 +278,34 @@ test('private exception diagnostics bound large text and stop cyclic cause chain
   const record = JSON.parse(readFileSync(path.join(f.root, 'reader-private-build.log'), 'utf8').trim().split('\n').at(-1));
   assert.equal(record.failureCode, 'BROWSER_LAUNCH'); assert.equal(record.stages.at(-1).status, 'FAIL');
   assert.equal(record.chain.length, 3); assert.equal(record.chain.at(-1).stack.length, 8192);
+});
+
+
+test('real subprocess success, exit, ENOENT and SIGTERM retain native status and private failure causes', async t => {
+  const f = fixture(t);
+  const passed = runPublicTool(process.execPath, ['-e', 'process.exit(0)'], {env: f.env});
+  assert.equal(passed.status, 0); assert.equal(passed.signal, null); assert.equal(passed.error, undefined);
+  for (const kind of ['exit', 'missing', ...(process.platform === 'win32' ? [] : ['signal'])]) {
+    const program = kind === 'missing' ? path.join(f.root, 'authored-absent-executable') : process.execPath;
+    const args = kind === 'exit' ? ['-e', 'process.exit(7)'] : kind === 'signal' ? ['-e', "process.kill(process.pid, 'SIGTERM')"] : [];
+    const actual = runPublicTool(program, args, {env: f.env});
+    assert.equal(actual.status, kind === 'exit' ? 7 : null); assert.equal(actual.signal, kind === 'signal' ? 'SIGTERM' : null);
+    if (kind === 'missing') assert.equal(actual.error.code, 'ENOENT'); else assert.equal(actual.error, undefined);
+    await assert.rejects(prepareDocker({...f.options, run: () => actual}), error => {
+      assert.equal(error.code, 'DOCKER_PULL'); assert.equal(error.receipt.status, 'FAIL');
+      const row = error.receipt.stages[0]; assert.equal(row.exitCode, actual.status); assert.equal(row.signal, actual.signal);
+      const context = error.cause.cause; assert.equal(context.status, actual.status); assert.equal(context.signal, actual.signal);
+      assert.equal(context.cause, actual.error); assert(!JSON.stringify(error.receipt).includes(f.root));
+      assert(!JSON.stringify(error.receipt).includes('ENOENT')); return true;
+    });
+  }
+  const unsafe = 'AUTHORED_UNRECOGNISED_SIGNAL';
+  await assert.rejects(prepareDocker({...f.options, run: () => ({...result(), signal: unsafe})}), error => {
+    assert.equal(error.code, 'DOCKER_PULL'); assert(!JSON.stringify(error.receipt).includes(unsafe));
+    assert(!Object.hasOwn(error.receipt.stages[0], 'signal')); assert.equal(error.cause.cause.signal, unsafe); return true;
+  });
+  const detail = readFileSync(path.join(f.root, 'reader-private-build.log'), 'utf8');
+  assert(detail.includes(unsafe));
+  assert(detail.includes('ENOENT')); assert(detail.includes('"status":null')); assert(detail.includes('"status":7'));
+  if (process.platform !== 'win32') assert(detail.includes('"signal":"SIGTERM"'));
 });

@@ -24,7 +24,9 @@ Original exception causes, browser call logs and exit context are retained in a 
 in the existing `RUNNER_TEMP/reader-private-build.log`, which is encrypted by the caller.
 Writing requires a valid job and an independent, owned mode-0600 regular file opened without
 following symlinks; unsafe log destinations are refused, retaining the original failure as the
-primary error and the diagnostic refusal separately. No raw exception is printed as a fallback.
+primary error and the diagnostic refusal separately. Native subprocess errors, null exit status
+and termination signals remain in the original cause chain; receipts contain only numeric/null
+exit status and recognised signal names. No raw exception is printed as a fallback.
 
 - `probe --output FILE`: read-only APT version and simulation timing. Existing indexes may be
   stale; this observation never grants installation readiness.
