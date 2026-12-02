@@ -19,6 +19,12 @@ All output paths are absolute, fresh, and privately writable. A failed receipt r
 completed stages and the bounded failing stage code; original logs and failures stay separate.
 Every receipt binds the actual repository, workflow SHA, run, attempt and job; missing or invalid
 job identity cannot supply a qualified public summary.
+Original exception causes, browser call logs and exit context are retained in a bounded chain
+(at most eight causes and 8 KiB per text field)
+in the existing `RUNNER_TEMP/reader-private-build.log`, which is encrypted by the caller.
+Writing requires a valid job and an independent, owned mode-0600 regular file opened without
+following symlinks; unsafe log destinations are refused, retaining the original failure as the
+primary error and the diagnostic refusal separately. No raw exception is printed as a fallback.
 
 - `probe --output FILE`: read-only APT version and simulation timing. Existing indexes may be
   stale; this observation never grants installation readiness.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -199,4 +199,83 @@ test('official dry-run transitive Inst entries are preserved without adding them
   assert.equal(receipt.planStatus, 'NEEDS_INSTALL'); assert.equal(receipt.missingCount, 1);
   assert.deepEqual(JSON.parse(readFileSync(path.join(state, 'required-packages.json'))), [...required].sort());
   assert(!required.includes('libgamma3'));
+});
+
+
+test('real browser launch API exceptions retain their cause and exit context only in the private log', t => {
+  const f = fixture(t), marker = 'AUTHORED_BROWSER_CALL_LOG_73921', nested = 'AUTHORED_BROWSER_STDERR_73922';
+  writeFileSync(path.join(f.root, 'reader-private-build.log'), 'AUTHORED PRIOR PRIVATE STEP\n', {mode: 0o600});
+  const helper = new URL('./reader-full-preparation.mjs', import.meta.url).href;
+  const script = `
+    import assert from 'node:assert/strict';
+    import {prepareBrowsers, launchBrowsers, SYSTEM_PACKAGES} from ${JSON.stringify(helper)};
+    import {aptRequestProfileKey} from ${JSON.stringify(new URL('./apt-tools-cache.mjs', import.meta.url).href)};
+    const original = Object.assign(new Error(${JSON.stringify(marker)}, {cause: new Error(${JSON.stringify(nested)})}), {status: 57, signal: 'SIGTERM', stderr: ${JSON.stringify(nested)}});
+    const api = {chromium: {launch: async () => {throw original;}}};
+    try {
+      await prepareBrowsers({host: ${JSON.stringify(host)}, env: process.env, aptState: '/authored/state', playwrightRoot: '/authored/playwright',
+        apt: {verifyFreshAptState: () => ({status: 'PASS', phase: 'installed', key: ${JSON.stringify(key)}, packages: SYSTEM_PACKAGES, profileKey: aptRequestProfileKey(SYSTEM_PACKAGES)}), aptRequestProfileKey},
+        playwrightResolver: () => ({cli: '/authored/playwright/cli.js', version: '1.61.1', browserPolicySha256: ${JSON.stringify(hash)}, api}),
+        run: (_program, args) => ({status: 0, stdout: args.includes('--dry-run') ? 'All system dependencies are installed.' : '', stderr: '', signal: null, errored: false}), launch: launchBrowsers});
+      assert.fail('expected launch failure');
+    } catch (error) {
+      assert.equal(error.code, 'BROWSER_LAUNCH'); assert.equal(error.receipt.status, 'FAIL');
+      assert.equal(error.receipt.stages.at(-1).status, 'FAIL');
+      assert.equal(error.cause.cause, original); assert.equal(error.cause.cause.status, 57);
+      assert(!error.diagnosticError);
+      assert(!JSON.stringify(error.receipt).includes(${JSON.stringify(marker)}));
+      console.error(JSON.stringify({status: error.receipt.status, failureCode: error.code}));
+    }
+  `;
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', env: {...process.env, ...f.env}});
+  assert.equal(child.status, 0, child.stderr); assert.equal(child.stdout, '');
+  assert.equal(child.stderr, '{"status":"FAIL","failureCode":"BROWSER_LAUNCH"}\n');
+  for (const value of [marker, nested, f.root]) assert(!child.stderr.includes(value));
+  const log = path.join(f.root, 'reader-private-build.log'), detail = readFileSync(log, 'utf8');
+  assert.equal(statSync(log).mode & 0o777, 0o600); assert(detail.startsWith('AUTHORED PRIOR PRIVATE STEP\n')); assert(detail.includes(marker)); assert(detail.includes(nested));
+  assert(detail.includes('"status":57')); assert(detail.includes('"signal":"SIGTERM"'));
+  assert.equal(detail.split('--- public-full-preparation failure ---').length, 2);
+});
+
+test('unsafe private logs are refused without replacing the original preparation failure', async t => {
+  for (const kind of ['symlink', 'hardlink', 'mode', 'directory', ...(process.platform === 'win32' ? [] : ['fifo'])]) {
+    const f = fixture(t), log = path.join(f.root, 'reader-private-build.log'), target = path.join(f.root, 'untouched');
+    writeFileSync(target, 'AUTHORED ORIGINAL', {mode: 0o600});
+    if (kind === 'symlink') symlinkSync(target, log);
+    if (kind === 'hardlink') linkSync(target, log);
+    if (kind === 'mode') { writeFileSync(log, 'AUTHORED ORIGINAL'); chmodSync(log, 0o644); }
+    if (kind === 'directory') mkdirSync(log);
+    if (kind === 'fifo') assert.equal(spawnSync('/usr/bin/mkfifo', [log]).status, 0);
+    const original = Object.assign(new Error('AUTHORED PRIMARY'), {status: 71});
+    await assert.rejects(prepareBrowsers({...f.options, launch: async () => {throw original;}}), error => {
+      assert.equal(error.code, 'BROWSER_LAUNCH'); assert.equal(error.cause.cause, original);
+      assert.equal(error.cause.cause.status, 71); assert.equal(error.receipt.failureCode, 'BROWSER_LAUNCH');
+      assert.equal(error.diagnosticError.code, 'PRIVATE_LOG'); assert(error.diagnosticError.cause); return true;
+    });
+    assert.equal(readFileSync(target, 'utf8'), 'AUTHORED ORIGINAL');
+    if (kind === 'mode') assert.equal(readFileSync(log, 'utf8'), 'AUTHORED ORIGINAL');
+  }
+});
+
+test('invalid job environment cannot select a raw diagnostic log destination or expose it publicly', t => {
+  const f = fixture(t), output = path.join(f.root, 'invalid-job-receipt.json');
+  const child = spawnSync(process.execPath, [fileURLToPath(new URL('./reader-full-preparation.mjs', import.meta.url)), 'probe', '--output', output], {
+    encoding: 'utf8', env: {...process.env, ...f.env, GITHUB_REPOSITORY: 'authored/invalid-private-repository'},
+  });
+  assert.equal(child.status, 1); assert.equal(child.stdout, '');
+  assert(!child.stderr.includes(f.root)); assert(!child.stderr.includes('authored/invalid-private-repository'));
+  assert(!existsSync(path.join(f.root, 'reader-private-build.log')));
+  assert.equal(JSON.parse(readFileSync(output)).binding, null);
+});
+
+
+test('private exception diagnostics bound large text and stop cyclic cause chains', async t => {
+  const f = fixture(t), original = new Error('AUTHORED_BOUNDED_CONTEXT');
+  original.stack = 'AUTHORED_STACK_PREFIX' + 'x'.repeat(40000); original.cause = original;
+  await assert.rejects(prepareBrowsers({...f.options, launch: async () => {throw original;}}), error => {
+    assert.equal(error.cause.cause, original); assert(!error.diagnosticError); return true;
+  });
+  const record = JSON.parse(readFileSync(path.join(f.root, 'reader-private-build.log'), 'utf8').trim().split('\n').at(-1));
+  assert.equal(record.failureCode, 'BROWSER_LAUNCH'); assert.equal(record.stages.at(-1).status, 'FAIL');
+  assert.equal(record.chain.length, 3); assert.equal(record.chain.at(-1).stack.length, 8192);
 });

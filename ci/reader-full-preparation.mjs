@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -11,15 +11,15 @@ const SELF = fileURLToPath(import.meta.url);
 export const PREPARATION_TOOLS = Object.freeze({ node: '24.22.0', playwright: '1.61.1', postgres: 'postgres:17.7-bookworm', os: '24.04', arch: 'x64' });
 export const SYSTEM_PACKAGES = Object.freeze(JSON.parse(readFileSync(new URL('./full-preparation-system-packages.json', import.meta.url))));
 assert.deepEqual(SYSTEM_PACKAGES, ['ffmpeg', 'build-essential', 'pkg-config', 'libssl-dev']);
-const CODES = new Set(['ARGUMENTS', 'ENVIRONMENT', 'HOST', 'APT_PLAN', 'APT_INSTALL', 'APT_STATE', 'DOCKER_PULL', 'DOCKER_IDENTITY', 'PLAYWRIGHT_IDENTITY', 'BROWSER_DEPS_PROBE', 'BROWSER_DEPS_INSTALL', 'BROWSER_DEPS_CONFIRM', 'BROWSER_DOWNLOAD', 'CHROME_INSTALL', 'BROWSER_LAUNCH', 'BROWSER_PLAN', 'CONTRACT']);
+const CODES = new Set(['ARGUMENTS', 'ENVIRONMENT', 'HOST', 'APT_PLAN', 'APT_INSTALL', 'APT_STATE', 'DOCKER_PULL', 'DOCKER_IDENTITY', 'PLAYWRIGHT_IDENTITY', 'BROWSER_DEPS_PROBE', 'BROWSER_DEPS_INSTALL', 'BROWSER_DEPS_CONFIRM', 'BROWSER_DOWNLOAD', 'CHROME_INSTALL', 'BROWSER_LAUNCH', 'BROWSER_PLAN', 'PRIVATE_LOG', 'CONTRACT']);
 const HASH = /^[a-f0-9]{64}$/;
 const APT_KEY = /^reader-public-apt-v1-amd64-[a-f0-9]{64}$/;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 class PreparationError extends Error {
-  constructor(code, receipt) { super('Public Full preparation failed'); assert(CODES.has(code)); this.code = code; this.receipt = receipt; }
+  constructor(code, receipt, cause) { super('Public Full preparation failed', { cause }); assert(CODES.has(code)); this.code = code; this.receipt = receipt; }
 }
 function guard(code, operation) {
-  try { return operation(); } catch (error) { if (error instanceof PreparationError) throw error; throw new PreparationError(code); }
+  try { return operation(); } catch (error) { if (error instanceof PreparationError) throw error; throw new PreparationError(code, undefined, error); }
 }
 function regular(file) { const stat = lstatSync(file); assert(stat.isFile() && !stat.isSymbolicLink() && stat.nlink === 1); return stat; }
 function json(file) { regular(file); return JSON.parse(readFileSync(file)); }
@@ -35,6 +35,38 @@ function validateJob(env) {
   assert.equal(env.GITHUB_REPOSITORY, 'lwtlab/reader'); assert.match(env.GITHUB_SHA ?? '', /^[a-f0-9]{40}$/);
   for (const key of ['GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT']) assert.match(env[key] ?? '', /^[1-9][0-9]*$/);
   assert.match(env.GITHUB_JOB ?? '', /^[A-Za-z0-9_-]{1,100}$/); assert(env.RUNNER_TEMP && path.isAbsolute(env.RUNNER_TEMP));
+}
+const diagnosticAttempts = new WeakSet();
+/** Original exception details never cross the protected private-log boundary. */
+function retainPrivateFailure(error, env, mode) {
+  if (diagnosticAttempts.has(error)) return;
+  diagnosticAttempts.add(error);
+  // An invalid environment must not choose a destination for raw diagnostic bytes.
+  try { validateJob(env); } catch { return; }
+  try {
+    const temp = realpathSync(env.RUNNER_TEMP);
+    assert.equal(temp, path.resolve(env.RUNNER_TEMP)); assert(lstatSync(temp).isDirectory());
+    const file = path.join(temp, 'reader-private-build.log');
+    const fd = openSync(file, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
+    try {
+      const stat = fstatSync(fd);
+      assert(stat.isFile() && stat.nlink === 1 && (stat.mode & 0o777) === 0o600);
+      if (process.getuid) assert.equal(stat.uid, process.getuid());
+      const chain = [], seen = new Set();
+      for (let current = error; current !== undefined && current !== null && chain.length < 8 && !seen.has(current);) {
+        seen.add(current); const detail = {};
+        for (const field of ['name', 'message', 'stack', 'code', 'status', 'signal', 'stdout', 'stderr']) {
+          try { const value = current[field]; if (value !== undefined) detail[field] = (typeof value === 'number' || typeof value === 'boolean' || value === null) ? value : String(value).slice(0, 8192); } catch { detail[field] = '[unreadable]'; }
+        }
+        if (Object.keys(detail).length === 0) detail.message = String(current).slice(0, 8192);
+        chain.push(detail); try { current = current.cause; } catch { break; }
+      }
+      appendFileSync(fd, '\n--- public-full-preparation failure ---\n' + JSON.stringify({ mode, failureCode: error.code, stages: error.receipt?.stages, chain }) + '\n');
+    } finally { closeSync(fd); }
+  } catch (failure) {
+    // Preserve the primary failure; diagnostics refusal is a separate failed operation.
+    error.diagnosticError = new PreparationError('PRIVATE_LOG', undefined, failure);
+  }
 }
 function toolEnvironment(env) {
   const result = { ...env, CI: '1', LC_ALL: 'C', DEBIAN_FRONTEND: 'noninteractive' };
@@ -57,7 +89,7 @@ function recorder(mode, { env = process.env, host = currentHost(), run = runPubl
     const before = now(), row = { stage: name, status: 'RUNNING', durationMs: 0 };
     receipt.stages.push(row);
     try { const value = await operation(row); row.status = row.status === 'RUNNING' ? 'PASS' : row.status; return value; }
-    catch { row.status = 'FAIL'; throw new PreparationError(code, receipt); }
+    catch (error) { row.status = 'FAIL'; throw new PreparationError(code, receipt, error); }
     finally { row.durationMs = Math.round(Math.max(0, now() - before)); }
   };
   const invoke = async (name, code, program, args, { accepted = [0] } = {}) => stage(name, code, async row => {
@@ -66,7 +98,7 @@ function recorder(mode, { env = process.env, host = currentHost(), run = runPubl
     assert(!result.errored && !result.signal && accepted.includes(result.status)); return result;
   });
   const finish = () => { assert.equal(receipt.policySha256, policy()); receipt.status = 'PASS'; receipt.durationMs = Math.round(Math.max(0, now() - started)); return receipt; };
-  const fail = error => { const code = error instanceof PreparationError ? error.code : 'CONTRACT'; receipt.status = 'FAIL'; receipt.failureCode = code; receipt.durationMs = Math.round(Math.max(0, now() - started)); throw new PreparationError(code, receipt); };
+  const fail = error => { const code = error instanceof PreparationError ? error.code : 'CONTRACT'; receipt.status = 'FAIL'; receipt.failureCode = code; receipt.durationMs = Math.round(Math.max(0, now() - started)); const failure = new PreparationError(code, receipt, error); retainPrivateFailure(failure, env, mode); throw failure; };
   return { env, run, receipt, stage, invoke, finish, fail };
 }
 async function aptModule() { return import('./apt-tools-cache.mjs'); }
@@ -270,6 +302,7 @@ export async function main(argv = process.argv.slice(2)) {
     const operations = { probe: () => diagnosePreparation(), system: () => prepareSystem({ state: options['--state'], cacheDir: options['--cache-dir'] }), docker: () => prepareDocker(), browsers: () => prepareBrowsers({ playwrightRoot: options['--playwright-root'], aptState: options['--apt-state'], systemDepsReady: !!options['--system-deps-ready'] }), 'browser-plan': () => planBrowserDependencies({ playwrightRoot: options['--playwright-root'], aptState: options['--apt-state'], state: options['--state'] }) };
     const receipt = await operations[command](); put(output, receipt); if (command === 'browser-plan' && process.env.GITHUB_OUTPUT) { assert(['READY', 'NEEDS_INSTALL'].includes(receipt.planStatus)); appendFileSync(process.env.GITHUB_OUTPUT, 'plan_status=' + receipt.planStatus + '\n'); } console.log(JSON.stringify({ status: receipt.status, mode: command })); return 0;
   } catch (error) {
+    retainPrivateFailure(error, process.env, ['probe', 'system', 'docker', 'browsers', 'browser-plan'].includes(command) ? command : 'invalid');
     let binding = null; try { validateJob(process.env); binding = planningBinding(process.env); } catch {}
     const receipt = error instanceof PreparationError && error.receipt ? error.receipt : { binding, schemaVersion: 1, kind: 'reader-public-full-preparation', mode: ['probe', 'system', 'docker', 'browsers', 'browser-plan'].includes(command) ? command : 'invalid', status: 'FAIL', failureCode: error instanceof PreparationError ? error.code : 'CONTRACT', stages: [] };
     try { if (output) put(output, receipt); } catch { /* Existing output is never replaced. */ }
