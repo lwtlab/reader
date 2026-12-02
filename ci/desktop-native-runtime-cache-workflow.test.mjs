@@ -66,3 +66,37 @@ test('actual preparation, export and audit precede receipt, save and application
   assert.match(step('Audit exported native runtime bytes'), /private-step.mjs native-cache-audit source/);
   assert.match(step('Audit exported native runtime bytes'), /--decoded .*reader-native-cache.native/);
 });
+
+test('cheap identity fails before private dependency installation without bypassing complete runtime or native gates', () => {
+  const ordered = [
+    'Verify frozen source inputs and original notice bytes before native tools',
+    'Initialize pinned local speech source',
+    'Install fixed native CMake on Unix',
+    'Install Linux media build tools',
+    'Install macOS media build tools',
+    'Compute native runtime cache identity',
+    'Install private application dependencies',
+    'Test complete runtime preparation contracts',
+    'Verify actual host notices decoder before native compilation',
+    'Check Windows native compiler privacy before runtime compilation',
+    'Check pinned Windows ASR overlay before media compilation',
+    'Restore exact native runtime cache',
+    'Import verified native runtime',
+    'Build Reader media tools on Unix',
+    'Prepare complete locked core runtime',
+  ];
+  const positions = ordered.map(name => build.indexOf(`      - name: ${name}\n`));
+  assert(positions.every((position, i) => position >= 0 && (!i || position > positions[i - 1])));
+  const msys = build.indexOf('      - uses: msys2/setup-msys2@v2');
+  assert(msys >= 0 && msys < positions[5]);
+  const install = step('Install private application dependencies');
+  assert.doesNotMatch(install, /\n        if:/);
+  assert.match(install, /install.sh --frozen-lockfile/);
+  assert.match(step('Compute native runtime cache identity'), /ci\/private-step.mjs native-cache-identity source/);
+  assert.doesNotMatch(step('Compute native runtime cache identity'), /continue-on-error|\|\| true/);
+  assert.match(step('Prepare complete locked core runtime'), /if: inputs.include_runtime\n/);
+  for (const name of ['Test complete runtime preparation contracts', 'Verify actual host notices decoder before native compilation', 'Check Windows native compiler privacy before runtime compilation', 'Check pinned Windows ASR overlay before media compilation']) {
+    assert.match(step(name), /ci\/private-step.mjs/);
+    assert.doesNotMatch(step(name), /native-cache-import.outputs.hit|runtime_only|continue-on-error/);
+  }
+});
