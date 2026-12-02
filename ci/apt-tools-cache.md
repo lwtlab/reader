@@ -86,7 +86,9 @@ unrelated repository update does not evict unchanged package bytes.
 
 The exported `planAptTools({state, packages, noInstallRecommends=false, ...})` and
 `installAptTools({state, cacheDir, ...})` implement the same CLI operations.
-`verifyFreshAptState(state)` is read-only and returns
+`aptRequestProfileKey(packages, noInstallRecommends=false)` exposes the same
+validated request/profile identity for consumers, without duplicating its hash
+algorithm. `verifyFreshAptState(state)` is read-only and returns
 `{status:'PASS', phase:'planned'|'installed', key, packages, profileKey, planSha256}`.
 Browser OS-dependency reuse must require **installed**, then execute its own real
 Playwright dependency dry run. A plan alone does not establish installed libraries.
@@ -95,6 +97,18 @@ has no system-path, package-command or authentication-bypass override.
 
 Receipts separate update, resolution, restored-byte verification, copy,
 download-only, completed-byte verification and installation time in milliseconds.
+The default real subprocess transport appends tool stdout, stderr and bounded
+failure details to the existing `RUNNER_TEMP/reader-private-build.log`, opened
+no-follow as a regular, single-link, mode-0600 file. Console failures expose only
+a fixed stage code; no raw tool output is printed publicly. Injected authored
+transports do not write this log. It is never a cache input.
+
+The plan archives directory accepts only APT's own regular empty `lock` and real
+`partial` directory before/after resolution; it is never cleared to manufacture an
+empty-directory claim. Any `.deb` or unrelated entry there is rejected. The
+`partial` directory may retain APT's `_apt`-owned 0700 permissions. Actual Ubuntu
+behavior remains subject to the tools-only hosted diagnostic.
+
 Cache-service transfer timing belongs to the calling workflow. Download byte
 counts describe the package closure missing from the validated cache, excluding
 fresh indexes and cache-service transfers. Do not equate their sum with wall time.

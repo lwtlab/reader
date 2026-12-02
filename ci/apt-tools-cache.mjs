@@ -22,7 +22,24 @@ function context({ env = process.env, run = execFileSync, paths = {} } = {}) {
   const temp = realpathSync(env.RUNNER_TEMP); assert.equal(temp, path.resolve(env.RUNNER_TEMP));
   const p = { ...DEFAULT_PATHS, ...paths };
   const binding = { repository: env.GITHUB_REPOSITORY, sha: env.GITHUB_SHA, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT, job: env.GITHUB_JOB, temporary: temp, helper: sha(readFileSync(SELF)) };
-  const invoke = (binary, args) => run(binary, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30 * 60_000, maxBuffer: 32 * 1024 * 1024, env: { ...env, LC_ALL: 'C', DEBIAN_FRONTEND: 'noninteractive' } });
+  const invoke = (binary, args) => {
+    const options = { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30 * 60_000, maxBuffer: 32 * 1024 * 1024, env: { ...env, LC_ALL: 'C', DEBIAN_FRONTEND: 'noninteractive' } };
+    if (run !== execFileSync) return run(binary, args, options);
+    const log = path.join(temp, 'reader-private-build.log');
+    const fd = openSync(log, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW, 0o600);
+    try {
+      const metadata = fstatSync(fd); assert(metadata.isFile() && metadata.nlink === 1 && (metadata.mode & 0o777) === 0o600, 'Private APT log must be an independent mode-0600 file');
+      appendFileSync(fd, `\n--- public-apt-tool ${path.basename(binary)} ---\n`);
+      try {
+        const stdout = execFileSync(binary, args, { ...options, stdio: ['ignore', 'pipe', fd] });
+        appendFileSync(fd, stdout); return stdout;
+      } catch (error) {
+        if (typeof error.stdout === 'string' || Buffer.isBuffer(error.stdout)) appendFileSync(fd, error.stdout);
+        const detail = { status: error.status ?? null, signal: error.signal ?? null, code: error.code ?? null, error: String(error.message).slice(0, 8192) };
+        appendFileSync(fd, `\nAPT tool failure ${json(detail)}\n`); throw error;
+      }
+    } finally { closeSync(fd); }
+  };
   return { env, p, temp, binding, invoke, privileged: (binary, args) => invoke(p.sudo, ['--', binary, ...args]), timings: {} };
 }
 function ownedDirectory(directory, c, create = false) {
@@ -103,17 +120,26 @@ export function parseAptUris(text) {
     const count = Number(size); assert(Number.isSafeInteger(count) && count <= 512 * 1024 * 1024);
     plan.push({ uri, filename, bytes: count, sha256: hash });
   }
-  plan.sort((a, b) => a.filename.localeCompare(b.filename)); assert(plan.length <= 1024);
+  plan.sort((a, b) => a.filename < b.filename ? -1 : a.filename > b.filename ? 1 : 0); assert(plan.length <= 1024);
   assert.equal(new Set(plan.map(item => item.filename)).size, plan.length);
   assert(plan.reduce((sum, item) => sum + item.bytes, 0) <= 2 * 1024 ** 3); return plan;
 }
 const policyChecked = policy => { assert.deepEqual(Object.keys(policy), ['noInstallRecommends']); assert.equal(typeof policy.noInstallRecommends, 'boolean'); return policy; };
 const profileKey = (packages, policy) => sha(json({ packages, policy: policyChecked(policy) }));
+export function aptRequestProfileKey(packages, noInstallRecommends = false) { packagesChecked(packages); return profileKey(packages, { noInstallRecommends }); }
 const requestArgs = record => ['--yes', '--no-remove', ...(policyChecked(record.policy).noInstallRecommends ? ['--no-install-recommends'] : []), 'install', ...record.packages];
 const archiveArgs = directory => ['-o', `Dir::Cache::archives=${directory}/`, '-o', 'APT::Keep-Downloaded-Packages=true'];
+function planArchive(directory) {
+  for (const name of readdirSync(directory)) {
+    assert(['lock', 'partial'].includes(name), 'Plan archive may contain only APT runtime entries');
+    const s = lstatSync(path.join(directory, name)); assert(!s.isSymbolicLink());
+    if (name === 'lock') assert(s.isFile() && s.nlink === 1 && s.size === 0); else assert(s.isDirectory());
+  }
+}
 function resolve(c, record, empty) {
-  assert.equal(readdirSync(empty).length, 0, 'Plan archive must remain empty');
-  return parseAptUris(c.privileged(c.p.apt, [...SAFE, ...archiveArgs(empty), '--print-uris', '-o', 'Acquire::ForceHash=SHA256', ...requestArgs(record)]));
+  planArchive(empty);
+  const result = parseAptUris(c.privileged(c.p.apt, [...SAFE, ...archiveArgs(empty), '--print-uris', '-o', 'Acquire::ForceHash=SHA256', ...requestArgs(record)]));
+  planArchive(empty); return result;
 }
 function timed(c, name, operation) { const start = performance.now(); try { return operation(); } catch (error) { error.aptStage = name; throw error; } finally { c.timings[name] = Math.round(performance.now() - start); } }
 function stateFile(state) { return path.join(state, 'apt-state.json'); }

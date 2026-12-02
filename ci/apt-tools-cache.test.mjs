@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { installAptTools, parseAptUris, planAptTools, verifyFreshAptState } from './apt-tools-cache.mjs';
+import { aptRequestProfileKey, installAptTools, parseAptUris, planAptTools, verifyFreshAptState } from './apt-tools-cache.mjs';
 const sha = b => createHash('sha256').update(b).digest('hex');
 function fixture(t) {
   const root = realpathSync(mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'reader-apt-authored-'))); chmodSync(root, 0o755); t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -116,6 +116,7 @@ test('failed normal APT install never saves cache or creates an installed proof'
 test('the sole optional recommendation policy binds both exact key and every APT request', t => {
   const base = fixture(t), browser = fixture(t); const defaultPlan = base.planNow();
   const browserPlan = planAptTools({ state: browser.state, packages: ['ffmpeg'], noInstallRecommends: true, ...browser.options });
+  assert.equal(defaultPlan.profileKey, aptRequestProfileKey(['ffmpeg'], false)); assert.equal(browserPlan.profileKey, aptRequestProfileKey(['ffmpeg'], true));
   assert.notEqual(defaultPlan.profileKey, browserPlan.profileKey); assert.notEqual(defaultPlan.key, browserPlan.key);
   installAptTools({ state: browser.state, ...browser.options });
   for (const request of browser.trace.filter(x => x.args.includes('install'))) assert(request.args.includes('--no-install-recommends'));
@@ -138,4 +139,52 @@ test('APT removal-required rejection fails during planning without silently rewr
   const run = (binary, args, options) => { if (args.includes('--print-uris')) { assert(args.includes('--no-remove')); throw Error('authored apt removal would be required'); } return original(binary, args, options); };
   assert.throws(() => planAptTools({ state: f.state, packages: ['ffmpeg'], ...f.options, run }), error => error.aptStage === 'resolveMs');
   assert(!existsSync(path.join(f.state, 'apt-state.json'))); assert.equal(f.installed, false);
+});
+
+test('APT-created plan lock and partial survive repeated resolution, extra debs never do', t => {
+  const f = fixture(t), original = f.run;
+  f.options.run = (binary, args, options) => {
+    const result = original(binary, args, options);
+    if (args.includes('--print-uris')) {
+      const directory = args.find(arg => arg.startsWith('Dir::Cache::archives=')).slice('Dir::Cache::archives='.length);
+      if (!existsSync(path.join(directory, 'partial'))) mkdirSync(path.join(directory, 'partial'), { mode: 0o700 });
+      writeFileSync(path.join(directory, 'lock'), '');
+    }
+    return result;
+  };
+  f.planNow(); assert.equal(verifyFreshAptState(f.state, f.options).phase, 'planned');
+  assert(existsSync(path.join(f.state, 'plan-archives', 'lock'))); assert(existsSync(path.join(f.state, 'plan-archives', 'partial')));
+  writeFileSync(path.join(f.state, 'plan-archives', 'unexpected.deb'), f.payload);
+  assert.throws(() => verifyFreshAptState(f.state, f.options), /only APT runtime entries/);
+});
+
+function realTransportFixture(t) {
+  const f = fixture(t);
+  const executable = path.join(f.root, 'authored-apt-command.mjs');
+  writeFileSync(executable, `#!${process.execPath}\nimport {spawnSync} from 'node:child_process';\nimport path from 'node:path';\nconst args=process.argv.slice(2);\nif(args[0]==='--'){const r=spawnSync(args[1],args.slice(2),{encoding:'utf8',env:process.env});process.stdout.write(r.stdout??'');process.stderr.write(r.stderr??'');process.exit(r.status??1);}\nprocess.stderr.write('authored-private-tool-stderr\\n');\nif(args[0]==='--print-architecture')process.stdout.write('amd64\\n');\nelse if(args[0]==='--version')process.stdout.write('apt 2.8.3 (amd64)\\n');\nelse if(args.at(-1)==='update'){process.stdout.write('authored-private-update-stdout\\n');if(process.env.AUTHORED_APT_FAIL==='yes')process.exit(42);}\nelse if(args.includes('--print-uris'))process.stdout.write(${JSON.stringify(`'${f.item.uri}' ${f.item.filename} ${f.item.bytes} SHA256:${f.item.sha256}\n`)});\nelse process.exit(91);\n`);
+  chmodSync(executable, 0o755); f.options.paths = { ...f.paths, apt: executable, dpkg: executable, sudo: executable };
+  delete f.options.run;
+  return f;
+}
+
+test('default real subprocess transport appends stdout and stderr only to the private mode-0600 log', t => {
+  const f = realTransportFixture(t); f.planNow();
+  const log = path.join(f.root, 'reader-private-build.log'); const contents = readFileSync(log, 'utf8');
+  assert(contents.includes('authored-private-tool-stderr')); assert(contents.includes('authored-private-update-stdout')); assert(contents.includes('SHA256:'));
+  assert.equal((lstatSync(log).mode & 0o777), 0o600);
+});
+
+test('default real subprocess failure retains original code, bounded detail and both outputs privately', t => {
+  const f = realTransportFixture(t); f.env.AUTHORED_APT_FAIL = 'yes';
+  assert.throws(() => f.planNow(), error => error.status === 42 && error.aptStage === 'updateMs');
+  const contents = readFileSync(path.join(f.root, 'reader-private-build.log'), 'utf8');
+  assert(contents.includes('authored-private-tool-stderr')); assert(contents.includes('authored-private-update-stdout')); assert(contents.includes('"status":42'));
+  assert(!existsSync(path.join(f.state, 'apt-state.json')));
+});
+
+for (const kind of ['symlink', 'hardlink', 'permissions']) test(`private diagnostic log rejects ${kind} before a real tool executes`, t => {
+  const f = realTransportFixture(t), original = path.join(f.root, 'other-private-log'); writeFileSync(original, 'authored-existing-log', { mode: 0o600 });
+  const log = path.join(f.root, 'reader-private-build.log');
+  if (kind === 'symlink') symlinkSync(original, log); else if (kind === 'hardlink') linkSync(original, log); else { writeFileSync(log, 'authored-existing-log'); chmodSync(log, 0o644); }
+  assert.throws(() => f.planNow()); assert.equal(readFileSync(original, 'utf8'), 'authored-existing-log'); assert(!existsSync(path.join(f.state, 'apt-state.json')));
 });
