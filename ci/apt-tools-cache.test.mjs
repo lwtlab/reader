@@ -10,18 +10,25 @@ import { aptRequestProfileKey, installAptTools, parseAptUris, parseUbuntuMirrorL
 const sha = b => createHash('sha256').update(b).digest('hex');
 function fixture(t) {
   const root = realpathSync(mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'reader-apt-authored-'))); chmodSync(root, 0o755); t.after(() => rmSync(root, { recursive: true, force: true }));
-  const paths = { os: path.join(root, 'os-release'), config: path.join(root, 'apt'), keyrings: path.join(root, 'keyrings'), lists: path.join(root, 'lists'), status: path.join(root, 'dpkg-status'), updates: path.join(root, 'updates'), rootUid: process.getuid() };
+  const publicTemp = realpathSync(mkdtempSync(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'reader-apt-public-authored-'))); chmodSync(publicTemp, 0o755); t.after(() => rmSync(publicTemp, { recursive: true, force: true }));
+  const paths = { publicTemp, os: path.join(root, 'os-release'), config: path.join(root, 'apt'), keyrings: path.join(root, 'keyrings'), lists: path.join(root, 'lists'), status: path.join(root, 'dpkg-status'), updates: path.join(root, 'updates'), rootUid: process.getuid() };
   for (const name of ['config', 'keyrings', 'lists', 'updates']) mkdirSync(paths[name]);
   writeFileSync(paths.os, 'ID=ubuntu\nVERSION_ID="24.04"\n'); writeFileSync(path.join(paths.config, 'sources.list'), 'deb http://archive.ubuntu.com/ubuntu noble main\n');
   writeFileSync(path.join(paths.keyrings, 'ubuntu.gpg'), 'authored-public-keyring'); writeFileSync(path.join(paths.lists, 'ubuntu_InRelease'), 'authored-signed-index-identity'); writeFileSync(paths.status, 'authored-clean-dpkg-state');
   const env = { RUNNER_TEMP: root, GITHUB_REPOSITORY: 'lwtlab/reader', GITHUB_SHA: 'a'.repeat(40), GITHUB_RUN_ID: '17', GITHUB_RUN_ATTEMPT: '1', GITHUB_JOB: 'public-tools', ImageOS: 'ubuntu24', ImageVersion: '20261201.1' };
   const payload = Buffer.from('authored-public-deb-bytes'); const item = { filename: 'authored_1.0_amd64.deb', uri: 'http://archive.ubuntu.com/ubuntu/pool/main/a/authored/authored_1.0_amd64.deb', bytes: payload.length, sha256: sha(payload) };
-  const f = { root, paths, env, payload, item, installed: false, trace: [], state: path.join(root, 'state'), plan: [item] };
+  const f = { root, paths, env, payload, item, installed: false, trace: [], publicNamespaces: [], state: path.join(root, 'state'), plan: [item] };
   f.run = (binary, original, options) => {
     assert.equal(options.env.LC_ALL, 'C'); assert.equal(options.env.DEBIAN_FRONTEND, 'noninteractive');
     let args = original;
     if (binary === '/usr/bin/sudo') { assert.equal(args[0], '--'); [binary, ...args] = args.slice(1); }
     f.trace.push({ binary, args: [...args] });
+    if (binary === '/usr/bin/mktemp') {
+      assert.deepEqual(args, ['-d', '--', path.join(paths.publicTemp, 'reader-public-apt.XXXXXXXXXX')]);
+      const directory = path.join(paths.publicTemp, `reader-public-apt.${String(f.publicNamespaces.length + 1).padStart(10, '0')}`); mkdirSync(directory, { mode: 0o700 }); f.publicNamespaces.push(directory); return directory + '\n';
+    }
+    if (binary === '/usr/bin/chmod') { assert.equal(args[0], '0755'); assert.equal(args[1], '--'); assert(f.publicNamespaces.includes(args[2])); chmodSync(args[2], 0o755); return ''; }
+    if (binary === '/usr/bin/rm') { assert.deepEqual(args.slice(0, 2), ['-rf', '--']); assert(f.publicNamespaces.includes(args[2])); rmSync(args[2], { recursive: true }); return ''; }
     if (binary === '/usr/bin/install') {
       if (args.includes('-d')) mkdirSync(args.at(-1), { mode: 0o755 });
       else { copyFileSync(args.at(-2), args.at(-1)); chmodSync(args.at(-1), 0o644); }
@@ -253,4 +260,71 @@ test('invalid job environment cannot cause CLI schema details to be written to a
 test('CLI contract diagnostics refuse a redirected private log', t => {
   const f = fixture(t), outside = path.join(f.root, 'other-private.log'); writeFileSync(outside, 'authored unchanged', { mode: 0o600 }); symlinkSync(outside, path.join(f.root, 'reader-private-build.log'));
   assert.equal(cliSchemaFailure(f).status, 1); assert.equal(readFileSync(outside, 'utf8'), 'authored unchanged');
+});
+
+test('private mode-0700 state ancestors stay private while cold and warm use separate traversable public archives', t => {
+  const cold = fixture(t); chmodSync(cold.root, 0o700); cold.planNow();
+  const result = installAptTools({ state: cold.state, ...cold.options }); assert.equal(result.cache.status, 'MISS');
+  assert.equal(lstatSync(cold.root).mode & 0o777, 0o700); assert.equal(lstatSync(cold.state).mode & 0o777, 0o700);
+  assert(cold.publicNamespaces.length === 1 && !existsSync(cold.publicNamespaces[0]));
+  const warm = fixture(t); chmodSync(warm.root, 0o700); warm.planNow(); restore(warm, path.join(cold.state, 'cache-debs', cold.item.filename));
+  assert.equal(installAptTools({ state: warm.state, ...warm.options }).cache.status, 'HIT');
+  for (const f of [cold, warm]) {
+    for (const call of f.trace.filter(call => call.args.includes('--download-only') || (call.args.includes('install') && !call.args.includes('--print-uris')))) {
+      const archive = call.args.find(arg => arg.startsWith('Dir::Cache::archives=')).slice('Dir::Cache::archives='.length); assert(archive.startsWith(f.paths.publicTemp + path.sep)); assert(!archive.startsWith(f.root + path.sep));
+      assert(!call.args.some(arg => /Sandbox::User=root/.test(arg)));
+    }
+    for (const chmod of f.trace.filter(call => call.binary === '/usr/bin/chmod')) assert(f.publicNamespaces.includes(chmod.args.at(-1)));
+    assert.equal(lstatSync(f.root).mode & 0o777, 0o700); assert.equal(lstatSync(f.state).mode & 0o777, 0o700);
+    assert(f.publicNamespaces.every(directory => !existsSync(directory)));
+  }
+});
+
+test('downloaded files are sealed from verified bytes with root import permissions before actual install', t => {
+  const f = fixture(t), original = f.run; let actualInstallVerified = false;
+  f.options.run = (binary, args, options) => {
+    if (args.includes('--download-only')) {
+      const result = original(binary, args, options); const archive = args.find(arg => arg.startsWith('Dir::Cache::archives=')).slice('Dir::Cache::archives='.length); chmodSync(path.join(archive, f.item.filename), 0o666); return result;
+    }
+    if (binary === '/usr/bin/sudo' && args.includes('install') && !args.includes('--print-uris')) {
+      const archive = args.find(arg => arg.startsWith('Dir::Cache::archives=')).slice('Dir::Cache::archives='.length), file = path.join(archive, f.item.filename);
+      assert.equal(lstatSync(file).mode & 0o777, 0o644); assert.equal(lstatSync(file).uid, f.paths.rootUid); assert.equal(lstatSync(file).nlink, 1); assert.deepEqual(readFileSync(file), f.payload); actualInstallVerified = true;
+    }
+    return original(binary, args, options);
+  };
+  f.planNow(); const result = installAptTools({ state: f.state, ...f.options }); assert(actualInstallVerified); assert(Number.isInteger(result.timings.rootImportMs)); assert(Number.isInteger(result.timings.cleanupMs));
+});
+
+for (const corrupt of ['permissions', 'hardlink', 'same-size']) test(`final archive ${corrupt} fails root verification before installation`, t => {
+  const f = fixture(t), original = f.run;
+  f.options.run = (binary, args, options) => {
+    const result = original(binary, args, options);
+    if (args.includes('/usr/bin/install') && args.some(arg => arg.includes('root-import-'))) {
+      const target = args.at(-1);
+      if (corrupt === 'permissions') chmodSync(target, 0o666);
+      else if (corrupt === 'hardlink') linkSync(target, path.join(f.root, 'authored-untrusted-alias'));
+      else writeFileSync(target, Buffer.alloc(f.payload.length, 0x7a));
+    }
+    return result;
+  };
+  f.planNow(); assert.throws(() => installAptTools({ state: f.state, ...f.options }), error => error.aptStage === 'rootImportMs'); assert.equal(f.installed, false); assert(f.publicNamespaces.every(directory => !existsSync(directory)));
+});
+
+test('failed installation still cleans only its created public namespace and preserves the original error', t => {
+  const f = fixture(t), original = f.run, failure = Error('authored original install failure'); chmodSync(f.root, 0o700);
+  f.options.run = (binary, args, options) => { if (binary === '/usr/bin/sudo' && args.includes('install') && !args.includes('--print-uris') && !args.includes('--download-only')) throw failure; return original(binary, args, options); };
+  f.planNow(); assert.throws(() => installAptTools({ state: f.state, ...f.options }), error => error === failure && error.aptStage === 'installMs');
+  assert(f.publicNamespaces.every(directory => !existsSync(directory))); assert.equal(lstatSync(f.root).mode & 0o777, 0o700); assert.equal(JSON.parse(readFileSync(path.join(f.state, 'apt-state.json'))).phase, 'planned');
+});
+
+test('cleanup failure never saves an installed qualification after otherwise successful installation', t => {
+  const f = fixture(t), original = f.run; f.options.run = (binary, args, options) => { if (args.includes('/usr/bin/rm')) throw Error('authored cleanup failure'); return original(binary, args, options); };
+  f.planNow(); assert.throws(() => installAptTools({ state: f.state, ...f.options }), error => error.aptStage === 'cleanupMs');
+  assert.equal(f.installed, true); assert.equal(JSON.parse(readFileSync(path.join(f.state, 'apt-state.json'))).phase, 'planned'); assert(!existsSync(path.join(f.state, 'cache-debs', f.item.filename)));
+});
+
+test('unowned or redirected mktemp output is never treated as a namespace to chmod or remove', t => {
+  const f = fixture(t), original = f.run; const unrelated = path.join(f.paths.publicTemp, 'unrelated'); mkdirSync(unrelated); writeFileSync(path.join(unrelated, 'retained'), 'authored retained');
+  f.options.run = (binary, args, options) => args.includes('/usr/bin/mktemp') ? unrelated + '\n' : original(binary, args, options);
+  f.planNow(); assert.throws(() => installAptTools({ state: f.state, ...f.options })); assert.equal(readFileSync(path.join(unrelated, 'retained'), 'utf8'), 'authored retained'); assert(!f.trace.some(call => ['/usr/bin/rm', '/usr/bin/chmod'].includes(call.binary)));
 });
