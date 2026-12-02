@@ -197,6 +197,9 @@ overlay preparation now runs before media compilation so checkout drift fails ea
 
 ## Bounded release uploads
 
+For interrupted publication, use the persistent `--state-dir` and the [release recovery guide](ci/release-recovery.md).
+The shared client uses complete asset enumeration and fixed release IDs; explicit cleanup is limited to journal-owned failed starters.
+
 Version publication and stable promotion accept `--upload-concurrency 1..4`
 (default 2). Scans and private staging finish before uploads; feed/channel updates
 remain last. A failure stops new work, waits for in-flight writes and records
